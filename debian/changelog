@@ -1,3 +1,9 @@
+purple-telegram (20250517-2) UNRELEASED; urgency=medium
+
+* fix missing t64 deps
+
+ -- Arno1103 <arno11-n900@outlook.com>  Sun, 22 Feb 2026 22:00:34 +0100
+
 purple-telegram (20250517-1) UNRELEASED; urgency=medium
 
   * Rebase on latest tdlib-purple master

@@ -36,6 +36,8 @@ add_executable(tests EXCLUDE_FROM_ALL
     ../call.cpp
     ../identifiers.cpp
     ../secret-chat.cpp
+    ../message-token.cpp
+    ../message-token-signal.cpp
 )
 
 set_property(TARGET tests PROPERTY CXX_STANDARD 14)
@@ -72,3 +74,14 @@ if (NOT NoVoip)
 endif (NOT NoVoip)
 
 add_custom_target(run-tests ${CMAKE_CURRENT_BINARY_DIR}/tests DEPENDS tests)
+
+# Unit tests of pure helpers; unlike "tests" they need neither TDLib nor
+# libpurple, so they build against the current gtest.
+add_executable(unit-tests EXCLUDE_FROM_ALL
+    message-token-test.cpp
+    ../message-token.cpp
+)
+set_property(TARGET unit-tests PROPERTY CXX_STANDARD 17)
+target_include_directories(unit-tests PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(unit-tests PRIVATE gtest gtest_main pthread)
+add_custom_target(run-unit-tests ${CMAKE_CURRENT_BINARY_DIR}/unit-tests DEPENDS unit-tests)

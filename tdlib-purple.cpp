@@ -4,6 +4,7 @@
 #include "purple-info.h"
 #include "format.h"
 #include "buildopt.h"
+#include "message-token-signal.h"
 #include <purple.h>
 
 #include <cstdint>
@@ -892,6 +893,8 @@ static PurplePluginProtocolInfo prpl_info = {
 
 static gboolean tgprpl_load (PurplePlugin *plugin)
 {
+    registerMessageTokenSignal(plugin);
+
     purple_cmd_register("kick", "s", PURPLE_CMD_P_PLUGIN,
                         (PurpleCmdFlag)(PURPLE_CMD_FLAG_CHAT | PURPLE_CMD_FLAG_PRPL_ONLY),
                         config::pluginId, tgprpl_cmd_kick,
@@ -904,6 +907,12 @@ static gboolean tgprpl_load (PurplePlugin *plugin)
                         // TRANSLATOR: Command description, the initial "hangup" must remain verbatim!
                         _("hangup: Terminate any active call (with any user)"), NULL);
 
+    return TRUE;
+}
+
+static gboolean tgprpl_unload (PurplePlugin *plugin)
+{
+    unregisterMessageTokenSignal(plugin);
     return TRUE;
 }
 
@@ -1158,7 +1167,7 @@ static PurplePluginInfo plugin_info = {
     .author            = config::pluginAuthor,
     .homepage          = config::projectUrl,
     .load              = tgprpl_load,
-    .unload            = NULL,
+    .unload            = tgprpl_unload,
     .destroy           = NULL,
     .ui_info           = NULL,
     .extra_info        = &prpl_info,

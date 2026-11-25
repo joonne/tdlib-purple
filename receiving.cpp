@@ -6,6 +6,8 @@
 #include "sticker.h"
 #include "config.h"
 #include "call.h"
+#include "message-token.h"
+#include "message-token-signal.h"
 #include <algorithm>
 
 enum {
@@ -83,11 +85,14 @@ void sendConversationReadReceipts(TdAccountData &account, PurpleConversation *co
 }
 
 void showMessageTextIm(TdAccountData &account, const char *purpleUserName, const char *text,
-                       const char *notification, time_t timestamp, PurpleMessageFlags flags)
+                       const char *notification, time_t timestamp, PurpleMessageFlags flags,
+                       ChatId chatId, MessageId messageId)
 {
     PurpleConversation *conv = NULL;
 
     if (text) {
+        MessageTokenScope tokenScope(account.purpleAccount,
+                                     messageToken(chatId.value(), messageId.value()));
         if (flags & PURPLE_MESSAGE_SEND) {
             // serv_got_im seems to work for messages sent from another client, but not for
             // echoed messages from this client. Therefore, this (code snippet from facebook plugin).
@@ -105,6 +110,8 @@ void showMessageTextIm(TdAccountData &account, const char *purpleUserName, const
     if (notification) {
         if (conv == NULL)
             conv = getImConversation(account.purpleAccount, purpleUserName);
+        MessageTokenScope tokenScope(account.purpleAccount,
+                                     noticeToken(chatId.value(), messageId.value()));
         purple_conv_im_write(purple_conversation_get_im_data(conv), purpleUserName, notification,
                              getNotificationFlags(flags), timestamp);
     }
@@ -271,13 +278,15 @@ void showMessageText(TdAccountData &account, const td::td_api::chat &chat, const
         // to alias, so use display name instead of idXXXXXXXXX
         if (!purple_find_buddy(account.purpleAccount, userName.c_str()))
             userName = account.getDisplayName(*privateUser);
-        showMessageTextIm(account, userName.c_str(), text, notification, message.timestamp, flags);
+        showMessageTextIm(account, userName.c_str(), text, notification, message.timestamp, flags,
+                          getId(chat), message.id);
     }
 
     SecretChatId secretChatId = getSecretChatId(chat);
     if (secretChatId.valid()) {
         std::string userName = getSecretChatBuddyName(secretChatId);
-        showMessageTextIm(account, userName.c_str(), text, notification, message.timestamp, flags);
+        showMessageTextIm(account, userName.c_str(), text, notification, message.timestamp, flags,
+                          getId(chat), message.id);
     }
 
     if (getBasicGroupId(chat).valid() || getSupergroupId(chat).valid())

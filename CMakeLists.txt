@@ -57,6 +57,7 @@ add_library(telegram-tdlib SHARED
     td-client.cpp
     transceiver.cpp
     account-data.cpp
+    group-membership.cpp
     purple-info.cpp
     ${CMAKE_BINARY_DIR}/config.cpp
     client-utils.cpp

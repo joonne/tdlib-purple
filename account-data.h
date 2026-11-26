@@ -2,6 +2,7 @@
 #define _ACCOUNT_DATA_H
 
 #include "buildopt.h"
+#include "group-membership.h"
 #include "identifiers.h"
 #include "transceiver.h"
 #include <td/telegram/td_api.h>
@@ -31,7 +32,6 @@ bool        isChatInContactList(const td::td_api::chat &chat, const td::td_api::
 BasicGroupId getBasicGroupId(const td::td_api::chat &chat);
 SupergroupId getSupergroupId(const td::td_api::chat &chat);
 SecretChatId getSecretChatId(const td::td_api::chat &chat);
-bool        isGroupMember(const td::td_api::object_ptr<td::td_api::ChatMemberStatus> &status);
 bool        isSameUser(const td::td_api::MessageSender &member1, const td::td_api::MessageSender &member2);
 
 enum {

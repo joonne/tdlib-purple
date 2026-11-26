@@ -26,6 +26,7 @@ add_executable(tests EXCLUDE_FROM_ALL
     ../td-client.cpp
     ../transceiver.cpp
     ../account-data.cpp
+    ../group-membership.cpp
     ../purple-info.cpp
     ${CMAKE_BINARY_DIR}/config.cpp
     ../client-utils.cpp
@@ -84,4 +85,16 @@ add_executable(unit-tests EXCLUDE_FROM_ALL
 set_property(TARGET unit-tests PROPERTY CXX_STANDARD 17)
 target_include_directories(unit-tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(unit-tests PRIVATE gtest gtest_main pthread)
-add_custom_target(run-unit-tests ${CMAKE_CURRENT_BINARY_DIR}/unit-tests DEPENDS unit-tests)
+# Pure helpers over TDLib API objects.
+add_executable(group-membership-tests EXCLUDE_FROM_ALL
+    group-membership-test.cpp
+    ../group-membership.cpp
+)
+set_property(TARGET group-membership-tests PROPERTY CXX_STANDARD 17)
+target_include_directories(group-membership-tests PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(group-membership-tests PRIVATE gtest gtest_main pthread Td::TdStatic)
+add_dependencies(unit-tests group-membership-tests)
+
+add_custom_target(run-unit-tests ${CMAKE_CURRENT_BINARY_DIR}/unit-tests
+    COMMAND ${CMAKE_CURRENT_BINARY_DIR}/group-membership-tests
+    DEPENDS unit-tests)

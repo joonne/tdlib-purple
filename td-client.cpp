@@ -7,6 +7,7 @@
 #include "call.h"
 #include "secret-chat.h"
 #include "sticker.h"
+#include "message-revision.h"
 #include "receiving.h"
 #include <unistd.h>
 #include <stdlib.h>
@@ -196,6 +197,10 @@ void PurpleTdClient::processUpdate(td::td_api::Object &update)
         updateChatLastMessage(lastMessage);
         break;
     }
+
+    case td::td_api::updateDeleteMessages::ID:
+        showDeletedMessages(static_cast<const td::td_api::updateDeleteMessages &>(update));
+        break;
 
     case td::td_api::updateOption::ID: {
         const td::td_api::updateOption &option = static_cast<const td::td_api::updateOption &>(update);
@@ -1044,6 +1049,20 @@ void PurpleTdClient::onIncomingMessage(td::td_api::object_ptr<td::td_api::messag
     }
 
     handleIncomingMessage(m_data, *chat, std::move(message), PendingMessageQueue::Append);
+}
+
+void PurpleTdClient::showDeletedMessages(const td::td_api::updateDeleteMessages &update)
+{
+    size_t deleted = deletedForEveryone(update.is_permanent_, update.from_cache_,
+                                        update.message_ids_.size());
+    const td::td_api::chat *chat = m_data.getChat(getChatId(update));
+    if ((deleted == 0) || !chat)
+        return;
+
+    // TRANSLATOR: In-chat notification; {} is the number of messages (more than one)
+    std::string notice = formatMessage(P_("A message was deleted", "{} messages were deleted", deleted),
+                                       std::to_string(deleted));
+    showChatNotification(m_data, *chat, notice.c_str());
 }
 
 void PurpleTdClient::updateChatLastMessage(td::td_api::updateChatLastMessage &lastMessage)

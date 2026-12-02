@@ -3,6 +3,9 @@
 
 #include "account-data.h"
 #include "client-utils.h"
+#include "message-reaction.h"
+#include <map>
+#include <utility>
 #include <td/telegram/Log.h>
 #include <purple.h>
 
@@ -99,6 +102,9 @@ private:
     void       updateChatLastMessage(td::td_api::updateChatLastMessage &lastMessage);
     void       showDeletedMessages(const td::td_api::updateDeleteMessages &update);
     void       showEditedMessage(const td::td_api::updateMessageEdited &update);
+    void       showReactionChanges(const td::td_api::updateMessageInteractionInfo &update);
+    void       showReactions(int64_t chatId, int64_t messageId, const std::vector<Reaction> &reactions,
+                             const std::map<int64_t, std::string> &names);
 
     void       updateUserStatus(UserId userId, td::td_api::object_ptr<td::td_api::UserStatus> status);
     void       updateUser(td::td_api::object_ptr<td::td_api::user> user);
@@ -162,6 +168,12 @@ private:
         MessageId lastMessage;
     };
     std::vector<ChatGap> m_chatGaps;
+    // What was last seen of a message's reactions, by chat and message ID.
+    struct ReactionState {
+        std::vector<ReactionSummary> summary;
+        int32_t                      shownUntil = 0; // date of the latest shown
+    };
+    std::map<std::pair<int64_t, int64_t>, ReactionState> m_reactions;
 };
 
 #endif

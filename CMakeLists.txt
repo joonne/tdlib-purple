@@ -71,6 +71,7 @@ add_library(telegram-tdlib SHARED
     message-token.cpp
     message-revision.cpp
     message-edit.cpp
+    message-reaction.cpp
     message-token-signal.cpp
 )
 

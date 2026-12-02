@@ -300,6 +300,7 @@ public:
     struct {
         unsigned maxCaptionLength = 0;
         unsigned maxMessageLength = 0;
+        int64_t  myId             = 0;
     } options;
 
     PurpleAccount *const  purpleAccount;

@@ -100,6 +100,8 @@ add_dependencies(unit-tests group-membership-tests)
 add_executable(message-edit-tests EXCLUDE_FROM_ALL
     message-edit-test.cpp
     ../message-edit.cpp
+    message-reaction-test.cpp
+    ../message-reaction.cpp
 )
 set_property(TARGET message-edit-tests PROPERTY CXX_STANDARD 17)
 target_include_directories(message-edit-tests PRIVATE ${CMAKE_SOURCE_DIR})

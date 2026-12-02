@@ -1,0 +1,50 @@
+#ifndef _MESSAGE_REACTION_H
+#define _MESSAGE_REACTION_H
+
+#include <td/telegram/td_api.h>
+#include <stdint.h>
+#include <string>
+#include <vector>
+
+// A reaction to a message: who reacted (a user or chat ID), and
+// how (an emoji, ⭐ for a paid one, or empty for a custom emoji).
+struct Reaction {
+    int64_t     sender;
+    std::string emoji;
+
+    bool operator==(const Reaction &other) const
+    {
+        return (sender == other.sender) && (emoji == other.emoji);
+    }
+};
+
+// Others' reactions in the list dated after since, oldest first.
+std::vector<Reaction> addedSince(const td::td_api::addedReactions &added, int32_t since);
+// The date of the latest reaction in the list, or 0.
+int32_t latestAdded(const td::td_api::addedReactions &added);
+
+// One emoji's reactions to a message: how many, and the latest reactors
+// when TDLib names them.
+struct ReactionSummary {
+    std::string          emoji;
+    int32_t              count;
+    std::vector<int64_t> recent;
+
+    bool operator==(const ReactionSummary &other) const
+    {
+        return (emoji == other.emoji) && (count == other.count) && (recent == other.recent);
+    }
+};
+std::vector<ReactionSummary> summaryOf(const td::td_api::messageReactions &reactions);
+
+// Reactions added between two summaries of a message: each new named
+// reactor but self, and for an emoji whose count grew with no new name,
+// an unnamed one (sender 0).
+std::vector<Reaction> reactionsAdded(const std::vector<ReactionSummary> &before,
+                                     const std::vector<ReactionSummary> &after, int64_t self);
+
+// The start of a message on one line: whitespace collapsed, and cut after
+// 30 characters with "…".
+std::string snippet(const std::string &text);
+
+#endif

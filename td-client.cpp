@@ -207,6 +207,10 @@ void PurpleTdClient::processUpdate(td::td_api::Object &update)
         showEditedMessage(static_cast<const td::td_api::updateMessageEdited &>(update));
         break;
 
+    case td::td_api::updateMessageInteractionInfo::ID:
+        showReactionChanges(static_cast<const td::td_api::updateMessageInteractionInfo &>(update));
+        break;
+
     case td::td_api::updateOption::ID: {
         const td::td_api::updateOption &option = static_cast<const td::td_api::updateOption &>(update);
         updateOption(option, m_data);
@@ -1089,6 +1093,115 @@ void PurpleTdClient::showEditedMessage(const td::td_api::updateMessageEdited &up
             // TRANSLATOR: In-chat notification; {} is the edited message's new text
             std::string notice = formatMessage(_("Edited: {}"), getMessageText(*text));
             showChatNotification(m_data, *chat, notice.c_str());
+        });
+}
+
+static void addName(std::map<int64_t, std::string> &names, TdAccountData &account,
+                    const td::td_api::object_ptr<td::td_api::MessageSender> &sender)
+{
+    UserId user = getUserId(sender);
+    if (user.valid())
+        names[user.value()] = account.getDisplayName(user);
+}
+
+// Reactions to any message. Where TDLib lists who reacted and when, those
+// after the last shown are new; elsewhere the counts and recent reactors
+// tell. A change in views alone shows nothing.
+void PurpleTdClient::showReactionChanges(const td::td_api::updateMessageInteractionInfo &update)
+{
+    const td::td_api::messageReactions *reactions =
+        update.interaction_info_ ? update.interaction_info_->reactions_.get() : nullptr;
+    std::vector<ReactionSummary> summary = reactions ? summaryOf(*reactions) : std::vector<ReactionSummary>();
+    const std::pair<int64_t, int64_t> key{update.chat_id_, update.message_id_};
+    auto known = m_reactions.find(key);
+    if ((known != m_reactions.end()) && (known->second.summary == summary))
+        return;
+    std::vector<ReactionSummary> before;
+    if (known != m_reactions.end())
+        before = known->second.summary;
+    const bool first = (known == m_reactions.end());
+    ReactionState &state = m_reactions[key];
+    state.summary = summary;
+    if (!reactions)
+        return;
+
+    std::map<int64_t, std::string> names;
+    for (const auto &reaction: reactions->reactions_)
+        if (reaction)
+            for (const auto &sender: reaction->recent_sender_ids_)
+                addName(names, m_data, sender);
+
+    if (reactions->can_get_added_reactions_) {
+        // A message first seen now: only reactions of the last minute are news
+        if (first)
+            state.shownUntil = int32_t(time(NULL) - 60);
+        auto request = td::td_api::make_object<td::td_api::getMessageAddedReactions>();
+        request->chat_id_    = update.chat_id_;
+        request->message_id_ = update.message_id_;
+        request->limit_      = 100;
+        m_transceiver.sendQuery(std::move(request),
+            [this, key, names](uint64_t, td::td_api::object_ptr<td::td_api::Object> object) {
+                if (!object || (object->get_id() != td::td_api::addedReactions::ID))
+                    return;
+                const auto &added = static_cast<const td::td_api::addedReactions &>(*object);
+                // Read when the answer comes, so that answers to updates in a
+                // row do not show the same reaction twice
+                ReactionState &state = m_reactions[key];
+                std::vector<Reaction> fresh = addedSince(added, state.shownUntil);
+                state.shownUntil = std::max(state.shownUntil, latestAdded(added));
+                std::map<int64_t, std::string> all = names;
+                for (const auto &reaction: added.reactions_)
+                    if (reaction)
+                        addName(all, m_data, reaction->sender_id_);
+                showReactions(key.first, key.second, fresh, all);
+            });
+        return;
+    }
+
+    // Without a summary to compare with, only a lone reaction is surely new
+    int32_t total = 0;
+    for (const ReactionSummary &each: summary)
+        total += each.count;
+    if (first && (total != 1))
+        return;
+    showReactions(update.chat_id_, update.message_id_,
+                  reactionsAdded(before, summary, m_data.options.myId), names);
+}
+
+// One notice per reaction, quoting the start of the message reacted to.
+void PurpleTdClient::showReactions(int64_t chatId, int64_t messageId, const std::vector<Reaction> &reactions,
+                                   const std::map<int64_t, std::string> &names)
+{
+    if (reactions.empty())
+        return;
+    auto request = td::td_api::make_object<td::td_api::getMessage>();
+    request->chat_id_    = chatId;
+    request->message_id_ = messageId;
+    m_transceiver.sendQuery(std::move(request),
+        [this, reactions, names](uint64_t, td::td_api::object_ptr<td::td_api::Object> object) {
+            if (!object || (object->get_id() != td::td_api::message::ID))
+                return;
+            const auto &message = static_cast<const td::td_api::message &>(*object);
+            const td::td_api::chat *chat = m_data.getChat(getChatId(message));
+            if (!chat)
+                return;
+            const td::td_api::formattedText *text =
+                message.content_ ? editedText(*message.content_) : nullptr;
+            std::string quoted = text ? snippet(text->text_) : std::string();
+            for (const Reaction &reaction: reactions) {
+                auto name = names.find(reaction.sender);
+                // TRANSLATOR: In-chat notification, who reacted when Telegram does not tell
+                std::string who = (name != names.end()) ? name->second : std::string(_("Someone"));
+                // TRANSLATOR: In-chat notification, a reaction given as a custom emoji
+                std::string how = reaction.emoji.empty() ? std::string(_("a custom emoji")) : reaction.emoji;
+                // TRANSLATOR: In-chat notification: who, which emoji, and the start of the message
+                std::string notice = quoted.empty()
+                    ? formatMessage(_("{} reacted {}"), {who, how})
+                    : formatMessage(_("{} reacted {} to “{}”"), {who, how, quoted});
+                char *escaped = purple_markup_escape_text(notice.c_str(), notice.size());
+                showChatNotification(m_data, *chat, escaped);
+                g_free(escaped);
+            }
         });
 }
 

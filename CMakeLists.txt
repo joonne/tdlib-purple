@@ -70,6 +70,7 @@ add_library(telegram-tdlib SHARED
     secret-chat.cpp
     message-token.cpp
     message-revision.cpp
+    message-edit.cpp
     message-token-signal.cpp
 )
 

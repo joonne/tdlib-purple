@@ -8,6 +8,7 @@
 #include "secret-chat.h"
 #include "sticker.h"
 #include "message-revision.h"
+#include "message-edit.h"
 #include "receiving.h"
 #include <unistd.h>
 #include <stdlib.h>
@@ -200,6 +201,10 @@ void PurpleTdClient::processUpdate(td::td_api::Object &update)
 
     case td::td_api::updateDeleteMessages::ID:
         showDeletedMessages(static_cast<const td::td_api::updateDeleteMessages &>(update));
+        break;
+
+    case td::td_api::updateMessageEdited::ID:
+        showEditedMessage(static_cast<const td::td_api::updateMessageEdited &>(update));
         break;
 
     case td::td_api::updateOption::ID: {
@@ -1063,6 +1068,28 @@ void PurpleTdClient::showDeletedMessages(const td::td_api::updateDeleteMessages 
     std::string notice = formatMessage(P_("A message was deleted", "{} messages were deleted", deleted),
                                        std::to_string(deleted));
     showChatNotification(m_data, *chat, notice.c_str());
+}
+
+// The update names the message only: its new content comes with getMessage.
+void PurpleTdClient::showEditedMessage(const td::td_api::updateMessageEdited &update)
+{
+    auto request = td::td_api::make_object<td::td_api::getMessage>();
+    request->chat_id_    = update.chat_id_;
+    request->message_id_ = update.message_id_;
+    m_transceiver.sendQuery(std::move(request),
+        [this](uint64_t, td::td_api::object_ptr<td::td_api::Object> object) {
+            if (!object || (object->get_id() != td::td_api::message::ID))
+                return;
+            const auto &message = static_cast<const td::td_api::message &>(*object);
+            const td::td_api::chat *chat = m_data.getChat(getChatId(message));
+            const td::td_api::formattedText *text =
+                message.content_ ? editedText(*message.content_) : nullptr;
+            if (!chat || !text)
+                return;
+            // TRANSLATOR: In-chat notification; {} is the edited message's new text
+            std::string notice = formatMessage(_("Edited: {}"), getMessageText(*text));
+            showChatNotification(m_data, *chat, notice.c_str());
+        });
 }
 
 void PurpleTdClient::updateChatLastMessage(td::td_api::updateChatLastMessage &lastMessage)

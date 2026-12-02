@@ -98,6 +98,7 @@ private:
     void       onIncomingMessage(td::td_api::object_ptr<td::td_api::message> message);
     void       updateChatLastMessage(td::td_api::updateChatLastMessage &lastMessage);
     void       showDeletedMessages(const td::td_api::updateDeleteMessages &update);
+    void       showEditedMessage(const td::td_api::updateMessageEdited &update);
 
     void       updateUserStatus(UserId userId, td::td_api::object_ptr<td::td_api::UserStatus> status);
     void       updateUser(td::td_api::object_ptr<td::td_api::user> user);

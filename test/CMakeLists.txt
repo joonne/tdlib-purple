@@ -96,7 +96,17 @@ set_property(TARGET group-membership-tests PROPERTY CXX_STANDARD 17)
 target_include_directories(group-membership-tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(group-membership-tests PRIVATE gtest gtest_main pthread Td::TdStatic)
 add_dependencies(unit-tests group-membership-tests)
+# Pure helpers for edited messages, over TDLib API objects.
+add_executable(message-edit-tests EXCLUDE_FROM_ALL
+    message-edit-test.cpp
+    ../message-edit.cpp
+)
+set_property(TARGET message-edit-tests PROPERTY CXX_STANDARD 17)
+target_include_directories(message-edit-tests PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(message-edit-tests PRIVATE gtest gtest_main pthread Td::TdStatic)
+add_dependencies(unit-tests message-edit-tests)
 
 add_custom_target(run-unit-tests ${CMAKE_CURRENT_BINARY_DIR}/unit-tests
     COMMAND ${CMAKE_CURRENT_BINARY_DIR}/group-membership-tests
+    COMMAND ${CMAKE_CURRENT_BINARY_DIR}/message-edit-tests
     DEPENDS unit-tests)

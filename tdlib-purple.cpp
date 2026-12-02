@@ -891,9 +891,25 @@ static PurplePluginProtocolInfo prpl_info = {
 #endif
 };
 
+// "mark-read" signal on the plugin handle: a UI that knows when the user read
+// a chat (telepathy-haze, from the phone's message history) emits it with the
+// message-token of the latest message read.
+//
+//   void (PurpleAccount *account, const char *token)
+static void markReadCb(PurpleAccount *account, const char *token, gpointer)
+{
+    PurpleTdClient *tdClient = getTdClient(account);
+    if (tdClient)
+        tdClient->markRead(token);
+}
+
 static gboolean tgprpl_load (PurplePlugin *plugin)
 {
     registerMessageTokenSignal(plugin);
+    purple_signal_register(plugin, "mark-read", purple_marshal_VOID__POINTER_POINTER, NULL, 2,
+                           purple_value_new(PURPLE_TYPE_SUBTYPE, PURPLE_SUBTYPE_ACCOUNT),
+                           purple_value_new(PURPLE_TYPE_STRING));
+    purple_signal_connect(plugin, "mark-read", plugin, PURPLE_CALLBACK(markReadCb), NULL);
 
     purple_cmd_register("kick", "s", PURPLE_CMD_P_PLUGIN,
                         (PurpleCmdFlag)(PURPLE_CMD_FLAG_CHAT | PURPLE_CMD_FLAG_PRPL_ONLY),
@@ -912,6 +928,7 @@ static gboolean tgprpl_load (PurplePlugin *plugin)
 
 static gboolean tgprpl_unload (PurplePlugin *plugin)
 {
+    purple_signal_unregister(plugin, "mark-read");
     unregisterMessageTokenSignal(plugin);
     return TRUE;
 }

@@ -168,6 +168,10 @@ bool canDisableReadReceipts()
 
 bool isReadReceiptsEnabled(PurpleAccount *account)
 {
+    // telepathy-haze has no conversation focus; it emits "mark-read" when the
+    // user has read a chat
+    if (!strcasecmp(getUiName(), "telepathy-haze"))
+        return false;
     if (canDisableReadReceipts())
         return (purple_account_get_bool(account, AccountOptions::ReadReceipts,
                                         AccountOptions::ReadReceiptsDefault) != FALSE);

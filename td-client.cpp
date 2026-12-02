@@ -9,6 +9,7 @@
 #include "sticker.h"
 #include "message-revision.h"
 #include "message-edit.h"
+#include "message-token.h"
 #include "receiving.h"
 #include <unistd.h>
 #include <stdlib.h>
@@ -1022,6 +1023,19 @@ void PurpleTdClient::onAnimatedStickerConverted(AccountThread *arg)
         errorMessage = makeNoticeWithSender(*chat, thread->message(), errorMessage.c_str(), m_account);
         showMessageText(m_data, *chat, thread->message(), NULL, errorMessage.c_str());
     }
+}
+
+void PurpleTdClient::markRead(const char *token)
+{
+    int64_t chatId    = 0;
+    int64_t messageId = 0;
+    if (!token || !parseMessageToken(token, chatId, messageId))
+        return;
+    auto request = td::td_api::make_object<td::td_api::viewMessages>();
+    request->chat_id_    = chatId;
+    request->message_ids_.push_back(messageId);
+    request->force_read_ = true;
+    m_transceiver.sendQuery(std::move(request), nullptr);
 }
 
 void PurpleTdClient::sendReadReceipts(PurpleConversation *conversation)

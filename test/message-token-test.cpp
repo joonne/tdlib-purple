@@ -23,3 +23,23 @@ TEST(MessageToken, NoticeIsEmptyWithoutMessageId)
 {
     EXPECT_EQ("", noticeToken(5, 0));
 }
+
+TEST(MessageToken, ParsesBackToChatAndMessage)
+{
+    int64_t chatId = 0, messageId = 0;
+
+    ASSERT_TRUE(parseMessageToken("-100123:4567", chatId, messageId));
+    EXPECT_EQ(-100123, chatId);
+    EXPECT_EQ(4567, messageId);
+}
+
+// A notice token, or anything else, names no message to mark read
+TEST(MessageToken, RejectsOtherTokens)
+{
+    int64_t chatId = 0, messageId = 0;
+
+    EXPECT_FALSE(parseMessageToken("5:7:notice", chatId, messageId));
+    EXPECT_FALSE(parseMessageToken("5", chatId, messageId));
+    EXPECT_FALSE(parseMessageToken("a:7", chatId, messageId));
+    EXPECT_FALSE(parseMessageToken("", chatId, messageId));
+}

@@ -15,4 +15,8 @@
 std::string messageToken(int64_t chatId, int64_t messageId);
 std::string noticeToken(int64_t chatId, int64_t messageId);
 
+// The chat and message a messageToken() names; false for any other string,
+// notice tokens included.
+bool parseMessageToken(const std::string &token, int64_t &chatId, int64_t &messageId);
+
 #endif

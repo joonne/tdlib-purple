@@ -132,6 +132,9 @@ static void showMessageTextChat(TdAccountData &account, const td::td_api::chat &
     PurpleConvChat *conv = getChatConversation(account, chat, purpleId);
 
     if (text) {
+        // As for private chats: the UI gets a stable token per shown message
+        MessageTokenScope tokenScope(account.purpleAccount,
+                                     messageToken(getId(chat).value(), message.id.value()));
         if (flags & PURPLE_MESSAGE_SEND) {
             if (conv)
                 purple_conv_chat_write(conv, purple_account_get_name_for_display(account.purpleAccount),
@@ -145,6 +148,8 @@ static void showMessageTextChat(TdAccountData &account, const td::td_api::chat &
     }
 
     if (notification) {
+        MessageTokenScope tokenScope(account.purpleAccount,
+                                     noticeToken(getId(chat).value(), message.id.value()));
         if (conv)
             // Protocol plugins mostly use who="" for such messages, but this currently causes problems
             // with Spectrum. Use some non-empty string. Pidgin will ignore the who parameter for

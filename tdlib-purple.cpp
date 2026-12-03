@@ -930,6 +930,12 @@ static gboolean tgprpl_load (PurplePlugin *plugin)
                            purple_value_new(PURPLE_TYPE_SUBTYPE, PURPLE_SUBTYPE_ACCOUNT),
                            purple_value_new(PURPLE_TYPE_STRING));
     purple_signal_connect(plugin, "outgoing-token", plugin, PURPLE_CALLBACK(outgoingTokenCb), NULL);
+    // "chat-read": the chat was read up to the message with this token, here
+    // or on another device
+    //   void (PurpleAccount *account, const char *token)
+    purple_signal_register(plugin, "chat-read", purple_marshal_VOID__POINTER_POINTER, NULL, 2,
+                           purple_value_new(PURPLE_TYPE_SUBTYPE, PURPLE_SUBTYPE_ACCOUNT),
+                           purple_value_new(PURPLE_TYPE_STRING));
     purple_signal_register(plugin, "message-read", purple_marshal_VOID__POINTER_POINTER_POINTER, NULL, 3,
                            purple_value_new(PURPLE_TYPE_SUBTYPE, PURPLE_SUBTYPE_ACCOUNT),
                            purple_value_new(PURPLE_TYPE_STRING),
@@ -955,6 +961,7 @@ static gboolean tgprpl_unload (PurplePlugin *plugin)
     purple_signal_unregister(plugin, "mark-read");
     purple_signal_unregister(plugin, "outgoing-token");
     purple_signal_unregister(plugin, "message-read");
+    purple_signal_unregister(plugin, "chat-read");
     unregisterMessageTokenSignal(plugin);
     return TRUE;
 }

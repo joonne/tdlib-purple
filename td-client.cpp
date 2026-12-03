@@ -167,6 +167,17 @@ void PurpleTdClient::processUpdate(td::td_api::Object &update)
         break;
     }
 
+    case td::td_api::updateChatReadInbox::ID: {
+        // Read up to a message, here or on another device: the UI hears it as
+        // "chat-read" with that message's token
+        auto &readInbox = static_cast<const td::td_api::updateChatReadInbox &>(update);
+        std::string token = messageToken(readInbox.chat_id_, readInbox.last_read_inbox_message_id_);
+        if (!token.empty())
+            purple_signal_emit(purple_find_prpl(config::pluginId), "chat-read",
+                               m_data.purpleAccount, token.c_str());
+        break;
+    }
+
     case td::td_api::updateChatReadOutbox::ID:
         showReadOutbox(static_cast<const td::td_api::updateChatReadOutbox &>(update));
         break;

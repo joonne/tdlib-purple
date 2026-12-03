@@ -104,9 +104,12 @@ class SendMessageRequest: public PendingRequest {
 public:
     ChatId      chatId;
     std::string tempFile;
+    std::string outgoingToken; // the UI's token for the message, if it gave one
 
-    SendMessageRequest(uint64_t requestId, ChatId chatId, const char *tempFile)
-    : PendingRequest(requestId), chatId(chatId), tempFile(tempFile ? tempFile : "") {}
+    SendMessageRequest(uint64_t requestId, ChatId chatId, const char *tempFile,
+                       const std::string &outgoingToken = std::string())
+    : PendingRequest(requestId), chatId(chatId), tempFile(tempFile ? tempFile : ""),
+      outgoingToken(outgoingToken) {}
 };
 
 class UploadRequest: public PendingRequest {
@@ -302,6 +305,9 @@ public:
         unsigned maxMessageLength = 0;
         int64_t  myId             = 0;
     } options;
+    // The UI's token for the message being sent ("outgoing-token" signal),
+    // taken by the first send request
+    std::string outgoingToken;
 
     PurpleAccount *const  purpleAccount;
     TdTransceiver        &transceiver;

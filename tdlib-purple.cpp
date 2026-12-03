@@ -345,7 +345,10 @@ static int tgprpl_send_im (PurpleConnection *gc, const char *who, const char *me
 {
     PurpleTdClient *tdClient = static_cast<PurpleTdClient *>(purple_connection_get_protocol_data(gc));
     purple_debug_misc(config::pluginId, "tgprpl_send_im to '%s' flags=0x%x\n", who, (unsigned)flags);
-    return tdClient->sendMessage(who, message);
+    int result = tdClient->sendMessage(who, message);
+    // A token the send did not take is not for the next message
+    tdClient->setOutgoingToken(nullptr);
+    return result;
 }
 
 static unsigned int tgprpl_send_typing (PurpleConnection *gc, const char *who, PurpleTypingState typing)
@@ -903,6 +906,19 @@ static void markReadCb(PurpleAccount *account, const char *token, gpointer)
         tdClient->markRead(token);
 }
 
+// "outgoing-token" signal: the UI's token for the message it is about to send
+// (telepathy-haze), emitted right before purple_conv_im_send. "message-read"
+// gives it back when the peer has read that message:
+//
+//   void (PurpleAccount *account, const char *token)
+//   void (PurpleAccount *account, const char *who, const char *token)
+static void outgoingTokenCb(PurpleAccount *account, const char *token, gpointer)
+{
+    PurpleTdClient *tdClient = getTdClient(account);
+    if (tdClient)
+        tdClient->setOutgoingToken(token);
+}
+
 static gboolean tgprpl_load (PurplePlugin *plugin)
 {
     registerMessageTokenSignal(plugin);
@@ -910,6 +926,14 @@ static gboolean tgprpl_load (PurplePlugin *plugin)
                            purple_value_new(PURPLE_TYPE_SUBTYPE, PURPLE_SUBTYPE_ACCOUNT),
                            purple_value_new(PURPLE_TYPE_STRING));
     purple_signal_connect(plugin, "mark-read", plugin, PURPLE_CALLBACK(markReadCb), NULL);
+    purple_signal_register(plugin, "outgoing-token", purple_marshal_VOID__POINTER_POINTER, NULL, 2,
+                           purple_value_new(PURPLE_TYPE_SUBTYPE, PURPLE_SUBTYPE_ACCOUNT),
+                           purple_value_new(PURPLE_TYPE_STRING));
+    purple_signal_connect(plugin, "outgoing-token", plugin, PURPLE_CALLBACK(outgoingTokenCb), NULL);
+    purple_signal_register(plugin, "message-read", purple_marshal_VOID__POINTER_POINTER_POINTER, NULL, 3,
+                           purple_value_new(PURPLE_TYPE_SUBTYPE, PURPLE_SUBTYPE_ACCOUNT),
+                           purple_value_new(PURPLE_TYPE_STRING),
+                           purple_value_new(PURPLE_TYPE_STRING));
 
     purple_cmd_register("kick", "s", PURPLE_CMD_P_PLUGIN,
                         (PurpleCmdFlag)(PURPLE_CMD_FLAG_CHAT | PURPLE_CMD_FLAG_PRPL_ONLY),
@@ -929,6 +953,8 @@ static gboolean tgprpl_load (PurplePlugin *plugin)
 static gboolean tgprpl_unload (PurplePlugin *plugin)
 {
     purple_signal_unregister(plugin, "mark-read");
+    purple_signal_unregister(plugin, "outgoing-token");
+    purple_signal_unregister(plugin, "message-read");
     unregisterMessageTokenSignal(plugin);
     return TRUE;
 }

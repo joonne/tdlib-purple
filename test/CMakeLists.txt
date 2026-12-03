@@ -81,6 +81,8 @@ add_custom_target(run-tests ${CMAKE_CURRENT_BINARY_DIR}/tests DEPENDS tests)
 add_executable(unit-tests EXCLUDE_FROM_ALL
     message-token-test.cpp
     ../message-token.cpp
+    outgoing-tokens-test.cpp
+    ../outgoing-tokens.cpp
     message-revision-test.cpp
     ../message-revision.cpp
 )

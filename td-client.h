@@ -4,6 +4,7 @@
 #include "account-data.h"
 #include "client-utils.h"
 #include "message-reaction.h"
+#include "outgoing-tokens.h"
 #include <map>
 #include <utility>
 #include <td/telegram/Log.h>
@@ -28,6 +29,9 @@ public:
     void sendReadReceipts(PurpleConversation *conversation);
     // Marks the chat read up to the message with this token (message-token.h).
     void markRead(const char *token);
+    void showReadOutbox(const td::td_api::updateChatReadOutbox &update);
+    // The UI's token for the message about to be sent.
+    void setOutgoingToken(const char *token) { m_data.outgoingToken = token ? token : ""; }
 
     void addContact(const std::string &purpleName, const std::string &alias, const std::string &groupName);
     void renameContact(const char *buddyName, const char *newAlias);
@@ -176,6 +180,7 @@ private:
         int32_t                      shownUntil = 0; // date of the latest shown
     };
     std::map<std::pair<int64_t, int64_t>, ReactionState> m_reactions;
+    OutgoingTokens m_outgoingTokens;
 };
 
 #endif

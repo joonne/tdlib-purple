@@ -822,7 +822,8 @@ int transmitMessage(ChatId chatId, const char *message, TdTransceiver &transceiv
         }
 
         uint64_t requestId = transceiver.sendQuery(std::move(sendMessageRequest), response);
-        account.addPendingRequest<SendMessageRequest>(requestId, chatId, tempFileName);
+        account.addPendingRequest<SendMessageRequest>(requestId, chatId, tempFileName, account.outgoingToken);
+        account.outgoingToken.clear();
         if (tempFileName)
             g_free(tempFileName);
     }

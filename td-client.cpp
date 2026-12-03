@@ -162,8 +162,14 @@ void PurpleTdClient::processUpdate(td::td_api::Object &update)
         purple_debug_misc(config::pluginId, "Incoming update: message %" G_GINT64_FORMAT " send succeeded\n",
                           sendSucceeded.old_message_id_);
         removeTempFile(sendSucceeded.old_message_id_);
+        if (sendSucceeded.message_)
+            m_outgoingTokens.sent(sendSucceeded.old_message_id_, sendSucceeded.message_->id_);
         break;
     }
+
+    case td::td_api::updateChatReadOutbox::ID:
+        showReadOutbox(static_cast<const td::td_api::updateChatReadOutbox &>(update));
+        break;
 
     case td::td_api::updateMessageSendFailed::ID: {
         auto &sendFailed = static_cast<const td::td_api::updateMessageSendFailed &>(update);
@@ -1025,6 +1031,24 @@ void PurpleTdClient::onAnimatedStickerConverted(AccountThread *arg)
     }
 }
 
+// The peer read the chat up to a message: our messages up to it are read,
+// which the UI hears as "message-read" with the token it gave them.
+void PurpleTdClient::showReadOutbox(const td::td_api::updateChatReadOutbox &update)
+{
+    std::vector<std::string> tokens = m_outgoingTokens.readUpTo(update.chat_id_,
+                                                                update.last_read_outbox_message_id_);
+    const td::td_api::chat *chat = m_data.getChat(getChatId(update));
+    if (tokens.empty() || !chat)
+        return;
+    const td::td_api::user *user = m_data.getUser(getUserIdByPrivateChat(*chat));
+    if (!user)
+        return; // groups: not yet
+    std::string who = getPurpleBuddyName(*user);
+    PurplePlugin *plugin = purple_find_prpl(config::pluginId);
+    for (const std::string &token: tokens)
+        purple_signal_emit(plugin, "message-read", m_data.purpleAccount, who.c_str(), token.c_str());
+}
+
 void PurpleTdClient::markRead(const char *token)
 {
     int64_t chatId    = 0;
@@ -1297,10 +1321,11 @@ void PurpleTdClient::sendMessageResponse(uint64_t requestId, td::td_api::object_
     if (!request)
         return;
     if (object && (object->get_id() == td::td_api::message::ID)) {
-        if (!request->tempFile.empty()) {
-            const td::td_api::message &message = static_cast<td::td_api::message &>(*object);
+        const td::td_api::message &message = static_cast<td::td_api::message &>(*object);
+        if (!request->tempFile.empty())
             m_data.addTempFileUpload(message.id_, request->tempFile);
-        }
+        if (!request->outgoingToken.empty())
+            m_outgoingTokens.created(request->chatId.value(), message.id_, request->outgoingToken);
     } else {
         // TRANSLATOR: In-chat error message, argument will be a user-sent message
         std::string errorMessage = formatMessage(_("Failed to send message: {}"), getDisplayedError(object));

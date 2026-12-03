@@ -936,14 +936,17 @@ static gboolean tgprpl_load (PurplePlugin *plugin)
     purple_signal_register(plugin, "chat-read", purple_marshal_VOID__POINTER_POINTER, NULL, 2,
                            purple_value_new(PURPLE_TYPE_SUBTYPE, PURPLE_SUBTYPE_ACCOUNT),
                            purple_value_new(PURPLE_TYPE_STRING));
-    // An edited message, to replace the one shown with this token:
-    //   "im-message-edited"   void (PurpleAccount *, const char *who, const char *token, const char *text)
+    // An edited message, to replace the one shown with this token; an empty
+    // sender is us:
+    //   "im-message-edited"   void (PurpleAccount *, const char *who, const char *sender,
+    //                               const char *token, const char *text)
     //   "chat-message-edited" void (PurpleAccount *, const char *room, const char *sender,
     //                               const char *token, const char *text)
-    purple_signal_register(plugin, "im-message-edited", purple_marshal_VOID__POINTER_POINTER_POINTER_POINTER,
-                           NULL, 4, purple_value_new(PURPLE_TYPE_SUBTYPE, PURPLE_SUBTYPE_ACCOUNT),
+    purple_signal_register(plugin, "im-message-edited",
+                           purple_marshal_VOID__POINTER_POINTER_POINTER_POINTER_POINTER, NULL, 5,
+                           purple_value_new(PURPLE_TYPE_SUBTYPE, PURPLE_SUBTYPE_ACCOUNT),
                            purple_value_new(PURPLE_TYPE_STRING), purple_value_new(PURPLE_TYPE_STRING),
-                           purple_value_new(PURPLE_TYPE_STRING));
+                           purple_value_new(PURPLE_TYPE_STRING), purple_value_new(PURPLE_TYPE_STRING));
     purple_signal_register(plugin, "chat-message-edited",
                            purple_marshal_VOID__POINTER_POINTER_POINTER_POINTER_POINTER, NULL, 5,
                            purple_value_new(PURPLE_TYPE_SUBTYPE, PURPLE_SUBTYPE_ACCOUNT),

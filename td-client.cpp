@@ -1119,7 +1119,7 @@ void PurpleTdClient::showDeletedMessages(const td::td_api::updateDeleteMessages 
     // The UI removes the messages it showed with these tokens
     PurplePlugin *plugin = purple_find_prpl(config::pluginId);
     for (int64_t messageId: update.message_ids_) {
-        const std::string token = messageToken(update.chat_id_, messageId);
+        const std::string token = m_outgoingTokens.tokenFor(update.chat_id_, messageId);
         if (!token.empty())
             purple_signal_emit(plugin, "message-deleted", m_data.purpleAccount, token.c_str());
     }
@@ -1141,19 +1141,22 @@ void PurpleTdClient::showEditedMessage(const td::td_api::updateMessageEdited &up
                 message.content_ ? editedText(*message.content_) : nullptr;
             if (!chat || !text)
                 return;
-            // The UI replaces the message it showed with this token
-            const std::string token = messageToken(message.chat_id_, message.id_);
+            // The UI replaces the message it knows by this token; an empty
+            // sender is us (only our own messages can be edited by us)
+            const std::string token = m_outgoingTokens.tokenFor(message.chat_id_, message.id_);
             PurplePlugin *plugin    = purple_find_prpl(config::pluginId);
             const td::td_api::user *peer = m_data.getUser(getUserIdByPrivateChat(*chat));
             if (peer) {
-                const std::string who = getPurpleBuddyName(*peer);
+                const std::string who    = getPurpleBuddyName(*peer);
+                const std::string sender = message.is_outgoing_ ? std::string() : who;
                 purple_signal_emit(plugin, "im-message-edited", m_data.purpleAccount, who.c_str(),
-                                   token.c_str(), text->text_.c_str());
+                                   sender.c_str(), token.c_str(), text->text_.c_str());
                 return;
             }
             const td::td_api::user *author = m_data.getUser(getSenderUserId(message));
             const std::string room   = getPurpleChatName(*chat);
-            const std::string sender = author ? getPurpleBuddyName(*author) : std::string();
+            const std::string sender = (author && !message.is_outgoing_) ? getPurpleBuddyName(*author)
+                                                                         : std::string();
             purple_signal_emit(plugin, "chat-message-edited", m_data.purpleAccount, room.c_str(),
                                sender.c_str(), token.c_str(), text->text_.c_str());
         });

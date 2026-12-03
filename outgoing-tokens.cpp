@@ -1,4 +1,5 @@
 #include "outgoing-tokens.h"
+#include "message-token.h"
 
 void OutgoingTokens::created(int64_t chatId, int64_t temporaryId, const std::string &token)
 {
@@ -10,7 +11,8 @@ void OutgoingTokens::sent(int64_t temporaryId, int64_t messageId)
     auto message = m_temporary.find(temporaryId);
     if (message == m_temporary.end())
         return;
-    m_sent[messageId] = message->second;
+    m_sent[messageId]  = message->second;
+    m_named[messageId] = message->second;
     m_temporary.erase(message);
 }
 
@@ -25,4 +27,12 @@ std::vector<std::string> OutgoingTokens::readUpTo(int64_t chatId, int64_t lastRe
             ++it;
     }
     return tokens;
+}
+
+std::string OutgoingTokens::tokenFor(int64_t chatId, int64_t messageId) const
+{
+    auto named = m_named.find(messageId);
+    if ((named != m_named.end()) && (named->second.chatId == chatId))
+        return named->second.token;
+    return messageToken(chatId, messageId);
 }

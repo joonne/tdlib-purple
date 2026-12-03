@@ -26,3 +26,16 @@ TEST(OutgoingTokens, ReadStateIsPerChat)
     EXPECT_EQ((std::vector<std::string>{}), tokens.readUpTo(6, 3000));
     EXPECT_EQ((std::vector<std::string>{"haze-1"}), tokens.readUpTo(5, 3000));
 }
+
+// Edits and deletes of our own messages name them as the UI knows them: by
+// its token when it sent them here, otherwise by the Telegram one.
+TEST(OutgoingTokens, NameOurSentMessagesByTheUisToken)
+{
+    OutgoingTokens tokens;
+    tokens.created(5, 1001, "haze-1");
+    tokens.sent(1001, 2001);
+    tokens.readUpTo(5, 3000);   // still known after being read
+
+    EXPECT_EQ("haze-1", tokens.tokenFor(5, 2001));
+    EXPECT_EQ("5:2002", tokens.tokenFor(5, 2002));
+}

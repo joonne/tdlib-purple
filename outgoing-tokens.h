@@ -18,6 +18,9 @@ public:
     // The tokens of our sent messages in the chat up to the last one the peer
     // read, each once.
     std::vector<std::string> readUpTo(int64_t chatId, int64_t lastReadId);
+    // The token the UI knows the message by: its own for a message it sent,
+    // the Telegram message-token otherwise.
+    std::string tokenFor(int64_t chatId, int64_t messageId) const;
 
 private:
     struct Message {
@@ -25,7 +28,8 @@ private:
         std::string token;
     };
     std::map<int64_t, Message>      m_temporary; // by temporary message ID
-    std::map<int64_t, Message>      m_sent;      // by final message ID
+    std::map<int64_t, Message>      m_sent;      // by final message ID, until read
+    std::map<int64_t, Message>      m_named;     // by final message ID
 };
 
 #endif

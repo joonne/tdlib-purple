@@ -949,6 +949,11 @@ static gboolean tgprpl_load (PurplePlugin *plugin)
                            purple_value_new(PURPLE_TYPE_SUBTYPE, PURPLE_SUBTYPE_ACCOUNT),
                            purple_value_new(PURPLE_TYPE_STRING), purple_value_new(PURPLE_TYPE_STRING),
                            purple_value_new(PURPLE_TYPE_STRING), purple_value_new(PURPLE_TYPE_STRING));
+    // "message-deleted": a message deleted for everyone, by its token
+    //   void (PurpleAccount *account, const char *token)
+    purple_signal_register(plugin, "message-deleted", purple_marshal_VOID__POINTER_POINTER, NULL, 2,
+                           purple_value_new(PURPLE_TYPE_SUBTYPE, PURPLE_SUBTYPE_ACCOUNT),
+                           purple_value_new(PURPLE_TYPE_STRING));
     purple_signal_register(plugin, "message-read", purple_marshal_VOID__POINTER_POINTER_POINTER, NULL, 3,
                            purple_value_new(PURPLE_TYPE_SUBTYPE, PURPLE_SUBTYPE_ACCOUNT),
                            purple_value_new(PURPLE_TYPE_STRING),
@@ -976,6 +981,7 @@ static gboolean tgprpl_unload (PurplePlugin *plugin)
     purple_signal_unregister(plugin, "message-read");
     purple_signal_unregister(plugin, "chat-read");
     purple_signal_unregister(plugin, "im-message-edited");
+    purple_signal_unregister(plugin, "message-deleted");
     purple_signal_unregister(plugin, "chat-message-edited");
     unregisterMessageTokenSignal(plugin);
     return TRUE;

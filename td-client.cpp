@@ -1113,14 +1113,16 @@ void PurpleTdClient::showDeletedMessages(const td::td_api::updateDeleteMessages 
 {
     size_t deleted = deletedForEveryone(update.is_permanent_, update.from_cache_,
                                         update.message_ids_.size());
-    const td::td_api::chat *chat = m_data.getChat(getChatId(update));
-    if ((deleted == 0) || !chat)
+    if (deleted == 0)
         return;
 
-    // TRANSLATOR: In-chat notification; {} is the number of messages (more than one)
-    std::string notice = formatMessage(P_("A message was deleted", "{} messages were deleted", deleted),
-                                       std::to_string(deleted));
-    showChatNotification(m_data, *chat, notice.c_str());
+    // The UI removes the messages it showed with these tokens
+    PurplePlugin *plugin = purple_find_prpl(config::pluginId);
+    for (int64_t messageId: update.message_ids_) {
+        const std::string token = messageToken(update.chat_id_, messageId);
+        if (!token.empty())
+            purple_signal_emit(plugin, "message-deleted", m_data.purpleAccount, token.c_str());
+    }
 }
 
 // The update names the message only: its new content comes with getMessage.

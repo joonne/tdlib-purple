@@ -1,6 +1,7 @@
 #include "transceiver.h"
 #include "config.h"
 #include "purple-info.h"
+#include "last-update.h"
 #include <algorithm>
 #include <assert.h>
 
@@ -135,14 +136,7 @@ void TdTransceiver::pollThreadLoop()
         td::Client::Response response = m_impl->m_client->receive(1);
 
         if (response.object) {
-            if (response.object->get_id() == td::td_api::updateAuthorizationState::ID) {
-                auto &authState = static_cast<const td::td_api::updateAuthorizationState &>(*response.object);
-                if (authState.authorization_state_ && (authState.authorization_state_->get_id() ==
-                    td::td_api::authorizationStateClosed::ID))
-                {
-                    break;
-                }
-            }
+            const bool last = isLastUpdate(*response.object);
             // Passing shared pointer through glib event queue using pointer to pointer seems funky,
             // but it works
             void *implRef;
@@ -151,6 +145,8 @@ void TdTransceiver::pollThreadLoop()
                 implRef = queueResponse(std::move(response));
             }
             g_idle_add(TdTransceiverImpl::rxCallback, implRef);
+            if (last)
+                break;
         }
     }
 }

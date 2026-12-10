@@ -3,10 +3,11 @@
 
 #include <td/telegram/td_api.h>
 
-// Whether an authorization state needs the user, who can only be asked when
-// the UI implements input requests (telepathy-haze does not): without them
-// an ended session must fail as an authentication error instead of having
-// Telegram send login codes nobody can enter.
+// Whether an authorization state must fail the connection as an
+// authentication error: a session ended elsewhere always, once TDLib has
+// closed and deleted it, and a login step when the UI does not implement input
+// requests (telepathy-haze), instead of having Telegram send login codes
+// nobody can enter.
 bool needsSignIn(std::int32_t authorizationStateId, bool canAskUser);
 
 #endif

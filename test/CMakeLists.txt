@@ -118,9 +118,19 @@ set_property(TARGET login-step-tests PROPERTY CXX_STANDARD 17)
 target_include_directories(login-step-tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(login-step-tests PRIVATE gtest gtest_main pthread Td::TdStatic)
 add_dependencies(unit-tests login-step-tests)
+# Which TDLib update is the last one the poll thread receives.
+add_executable(last-update-tests EXCLUDE_FROM_ALL
+    last-update-test.cpp
+    ../last-update.cpp
+)
+set_property(TARGET last-update-tests PROPERTY CXX_STANDARD 17)
+target_include_directories(last-update-tests PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(last-update-tests PRIVATE gtest gtest_main pthread Td::TdStatic)
+add_dependencies(unit-tests last-update-tests)
 
 add_custom_target(run-unit-tests ${CMAKE_CURRENT_BINARY_DIR}/unit-tests
     COMMAND ${CMAKE_CURRENT_BINARY_DIR}/group-membership-tests
     COMMAND ${CMAKE_CURRENT_BINARY_DIR}/message-edit-tests
     COMMAND ${CMAKE_CURRENT_BINARY_DIR}/login-step-tests
+    COMMAND ${CMAKE_CURRENT_BINARY_DIR}/last-update-tests
     DEPENDS unit-tests)

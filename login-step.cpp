@@ -11,6 +11,10 @@ bool needsSignIn(std::int32_t authorizationStateId, bool canAskUser)
     case td::td_api::authorizationStateWaitEmailCode::ID:
     case td::td_api::authorizationStateWaitOtherDeviceConfirmation::ID:
         return !canAskUser;
+    // The plugin closes TDLib only after detaching from it: a close that reaches
+    // it ended a session that was logged out elsewhere, whatever the UI
+    case td::td_api::authorizationStateClosed::ID:
+        return true;
     default:
         return false;
     }

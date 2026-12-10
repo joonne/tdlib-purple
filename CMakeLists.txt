@@ -72,6 +72,7 @@ add_library(telegram-tdlib SHARED
     message-revision.cpp
     message-edit.cpp
     login-step.cpp
+    last-update.cpp
     message-reaction.cpp
     outgoing-tokens.cpp
     message-token-signal.cpp

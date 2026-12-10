@@ -282,10 +282,10 @@ static bool canAskUser()
 void PurpleTdClient::processAuthorizationState(td::td_api::AuthorizationState &authState)
 {
     if (needsSignIn(authState.get_id(), canAskUser())) {
-        purple_debug_misc(config::pluginId, "Authorization state update: sign-in needed, but the UI cannot ask\n");
+        purple_debug_misc(config::pluginId, "Authorization state update: the user must sign in again\n");
         purple_connection_error_reason(purple_account_get_connection(m_account),
                                        PURPLE_CONNECTION_ERROR_AUTHENTICATION_FAILED,
-                                       // TRANSLATOR: Connection error when the UI cannot show login dialogs.
+                                       // TRANSLATOR: Connection error when the session ended or the UI cannot show login dialogs.
                                        _("Telegram needs you to sign in again"));
         return;
     }

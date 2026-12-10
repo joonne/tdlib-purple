@@ -10,6 +10,7 @@
 #include "message-revision.h"
 #include "message-edit.h"
 #include "message-token.h"
+#include "login-step.h"
 #include "receiving.h"
 #include <unistd.h>
 #include <stdlib.h>
@@ -272,8 +273,23 @@ void PurpleTdClient::processUpdate(td::td_api::Object &update)
     }
 }
 
+static bool canAskUser()
+{
+    PurpleRequestUiOps *ops = purple_request_get_ui_ops();
+    return ops && ops->request_input;
+}
+
 void PurpleTdClient::processAuthorizationState(td::td_api::AuthorizationState &authState)
 {
+    if (needsSignIn(authState.get_id(), canAskUser())) {
+        purple_debug_misc(config::pluginId, "Authorization state update: sign-in needed, but the UI cannot ask\n");
+        purple_connection_error_reason(purple_account_get_connection(m_account),
+                                       PURPLE_CONNECTION_ERROR_AUTHENTICATION_FAILED,
+                                       // TRANSLATOR: Connection error when the UI cannot show login dialogs.
+                                       _("Telegram needs you to sign in again"));
+        return;
+    }
+
     switch (authState.get_id()) {
     case td::td_api::authorizationStateWaitEmailAddress::ID:
         purple_debug_misc(config::pluginId, "Authorization email requested\n");

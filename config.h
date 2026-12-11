@@ -7,6 +7,7 @@ namespace config {
 extern char pluginId[];
 extern char pluginName[];
 extern char versionString[];
+extern char version[];
 extern char pluginSummary[];
 extern char pluginDesc[];
 extern char pluginAuthor[];

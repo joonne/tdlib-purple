@@ -85,6 +85,8 @@ add_executable(unit-tests EXCLUDE_FROM_ALL
     ../outgoing-tokens.cpp
     message-revision-test.cpp
     ../message-revision.cpp
+    client-info-test.cpp
+    ../client-info.cpp
 )
 set_property(TARGET unit-tests PROPERTY CXX_STANDARD 17)
 target_include_directories(unit-tests PRIVATE ${CMAKE_SOURCE_DIR})

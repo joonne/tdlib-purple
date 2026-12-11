@@ -11,6 +11,7 @@
 #include "message-edit.h"
 #include "message-token.h"
 #include "login-step.h"
+#include "client-info.h"
 #include "receiving.h"
 #include <unistd.h>
 #include <stdlib.h>
@@ -446,6 +447,18 @@ static void stuff(td::td_api::setTdlibParameters &parameters)
     parameters.api_hash_ = s.c_str()+i+1;
 }
 
+// A file's contents, or empty if it cannot be read.
+static std::string fileContents(const char *path)
+{
+    gchar *contents = nullptr;
+    gsize length = 0;
+    if (!g_file_get_contents(path, &contents, &length, nullptr))
+        return "";
+    std::string result(contents, length);
+    g_free(contents);
+    return result;
+}
+
 void PurpleTdClient::sendTdlibParameters()
 {
     auto parameters = td::td_api::make_object<td::td_api::setTdlibParameters>();
@@ -465,9 +478,14 @@ void PurpleTdClient::sendTdlibParameters()
     if (*config::stuff)
         stuff(*parameters);
     parameters->system_language_code_ = "en";
-    parameters->device_model_ = "Desktop";
-    parameters->system_version_ = "Unknown";
-    parameters->application_version_ = "1.0";
+    parameters->device_model_ = deviceModel(fileContents("/etc/hw-release"),
+                                            fileContents("/sys/class/dmi/id/product_name"),
+                                            fileContents("/proc/device-tree/model"));
+    std::string osRelease = fileContents("/etc/os-release");
+    if (osRelease.empty())
+        osRelease = fileContents("/usr/lib/os-release");
+    parameters->system_version_ = systemVersion(osRelease);
+    parameters->application_version_ = config::version;
 
     m_transceiver.sendQuery(std::move(parameters),
                             &PurpleTdClient::authResponse);

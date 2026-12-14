@@ -68,3 +68,43 @@ TEST(ChatLines, AllReadWithoutAMessageNamesTheLine)
     EXPECT_EQ((std::vector<std::string>{"5:7:reaction:1.0"}), lines.readUpTo(5, 0, true));
     EXPECT_EQ((std::vector<std::string>{}), lines.readUpTo(5, 0, false));
 }
+
+// Reactions to our messages seen elsewhere read the line, even with no new message
+TEST(ChatLines, ReadReactionsNameTheLine)
+{
+    ChatLines lines;
+    lines.shown(5, "5:7:reaction:1.0");
+    EXPECT_EQ((std::vector<std::string>{"5:7:reaction:1.0"}), lines.reactionsRead(5, true));
+}
+
+// Reading the line would read the messages before it, so unread ones keep it
+TEST(ChatLines, UnreadMessagesKeepTheLineWhenReactionsAreRead)
+{
+    ChatLines lines;
+    lines.readUpTo(5, 9, false);
+    lines.shown(5, "5:7:reaction:1.0");
+    EXPECT_EQ((std::vector<std::string>{}), lines.reactionsRead(5, true));
+    EXPECT_EQ((std::vector<std::string>{"5:10", "5:7:reaction:1.0"}), lines.readUpTo(5, 10, true));
+}
+
+// Messages read while reactions to ours are unseen leave the line to the reactions
+TEST(ChatLines, UnreadReactionsKeepTheLineWhenMessagesAreRead)
+{
+    ChatLines lines;
+    lines.reactionsRead(5, false);
+    lines.shown(5, "5:7:reaction:1.0");
+    EXPECT_EQ((std::vector<std::string>{"5:10"}), lines.readUpTo(5, 10, true));
+    EXPECT_EQ((std::vector<std::string>{"5:7:reaction:1.0"}), lines.reactionsRead(5, true));
+}
+
+// A chat loaded with unread messages keeps its lines until they are read
+TEST(ChatLines, LoadedUnreadKeepsTheLine)
+{
+    ChatLines lines;
+    lines.loaded(5, false, true);
+    lines.shown(5, "5:7:reaction:1.0");
+    EXPECT_EQ((std::vector<std::string>{}), lines.reactionsRead(5, true));
+    lines.loaded(6, true, false);
+    lines.shown(6, "6:7:reaction:1.0");
+    EXPECT_EQ((std::vector<std::string>{"6:10"}), lines.readUpTo(6, 10, true));
+}

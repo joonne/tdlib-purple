@@ -15,16 +15,46 @@ void ChatLines::shown(int64_t chatId, const std::string &token)
         m_newest[chatId] = token;
 }
 
+static void markUnread(std::set<int64_t> &unread, int64_t chatId, bool allRead)
+{
+    if (allRead)
+        unread.erase(chatId);
+    else
+        unread.insert(chatId);
+}
+
+void ChatLines::loaded(int64_t chatId, bool messagesRead, bool reactionsRead)
+{
+    markUnread(m_unreadMessages, chatId, messagesRead);
+    markUnread(m_unreadReactions, chatId, reactionsRead);
+}
+
 std::vector<std::string> ChatLines::readUpTo(int64_t chatId, int64_t lastReadId, bool allRead)
 {
     std::vector<std::string> tokens;
     std::string message = messageToken(chatId, lastReadId);
     if (!message.empty())
         tokens.push_back(message);
-    auto line = m_newest.find(chatId);
-    if (allRead && (line != m_newest.end())) {
-        tokens.push_back(line->second);
-        m_newest.erase(line);
-    }
+    markUnread(m_unreadMessages, chatId, allRead);
+    readNewestLine(chatId, tokens);
     return tokens;
+}
+
+std::vector<std::string> ChatLines::reactionsRead(int64_t chatId, bool allRead)
+{
+    std::vector<std::string> tokens;
+    markUnread(m_unreadReactions, chatId, allRead);
+    readNewestLine(chatId, tokens);
+    return tokens;
+}
+
+// The newest line is read once nothing in the chat is left unread: reading it
+// reads everything before it too.
+void ChatLines::readNewestLine(int64_t chatId, std::vector<std::string> &tokens)
+{
+    auto line = m_newest.find(chatId);
+    if (m_unreadMessages.count(chatId) || m_unreadReactions.count(chatId) || (line == m_newest.end()))
+        return;
+    tokens.push_back(line->second);
+    m_newest.erase(line);
 }

@@ -71,6 +71,13 @@ void PurpleTdClient::setTdlibFatalErrorCallback(td::Log::FatalErrorCallbackPtr c
     td::Log::set_fatal_error_callback(callback);
 }
 
+// Tell the UI that the lines with these tokens were read
+static void announceRead(PurpleAccount *account, const std::vector<std::string> &tokens)
+{
+    for (const std::string &token: tokens)
+        purple_signal_emit(purple_find_prpl(config::pluginId), "chat-read", account, token.c_str());
+}
+
 void PurpleTdClient::processUpdate(td::td_api::Object &update)
 {
     purple_debug_misc(config::pluginId, "Incoming update\n");
@@ -95,6 +102,8 @@ void PurpleTdClient::processUpdate(td::td_api::Object &update)
     case td::td_api::updateNewChat::ID: {
         auto &newChat = static_cast<td::td_api::updateNewChat &>(update);
         purple_debug_misc(config::pluginId, "Incoming update: new chat\n");
+        m_chatLines.loaded(newChat.chat_->id_, newChat.chat_->unread_count_ == 0,
+                           newChat.chat_->unread_reaction_count_ == 0);
         if (newChat.chat_->type_->get_id() == td::td_api::chatTypePrivate::ID ||
             newChat.chat_->type_->get_id() == td::td_api::chatTypeSecret::ID  ||
             m_data.isGroupChatWithMembership(*newChat.chat_.get()))
@@ -175,11 +184,19 @@ void PurpleTdClient::processUpdate(td::td_api::Object &update)
         // "chat-read" with that message's token, and once nothing is left
         // unread, with the newest reaction line's too
         auto &readInbox = static_cast<const td::td_api::updateChatReadInbox &>(update);
-        for (const std::string &token: m_chatLines.readUpTo(readInbox.chat_id_,
-                                                            readInbox.last_read_inbox_message_id_,
-                                                            readInbox.unread_count_ == 0))
-            purple_signal_emit(purple_find_prpl(config::pluginId), "chat-read",
-                               m_data.purpleAccount, token.c_str());
+        announceRead(m_data.purpleAccount, m_chatLines.readUpTo(readInbox.chat_id_,
+                                                                readInbox.last_read_inbox_message_id_,
+                                                                readInbox.unread_count_ == 0));
+        break;
+    }
+
+    case td::td_api::updateChatUnreadReactionCount::ID: {
+        // Reactions to our messages seen, here or on another device: once none
+        // are left unseen, nor messages unread, the UI hears the newest
+        // reaction line read
+        auto &reactions = static_cast<const td::td_api::updateChatUnreadReactionCount &>(update);
+        announceRead(m_data.purpleAccount, m_chatLines.reactionsRead(reactions.chat_id_,
+                                                                     reactions.unread_reaction_count_ == 0));
         break;
     }
 

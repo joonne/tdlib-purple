@@ -5,6 +5,7 @@
 #include "client-utils.h"
 #include "message-reaction.h"
 #include "outgoing-tokens.h"
+#include "chat-lines.h"
 #include <map>
 #include <utility>
 #include <td/telegram/Log.h>
@@ -181,6 +182,7 @@ private:
     };
     std::map<std::pair<int64_t, int64_t>, ReactionState> m_reactions;
     OutgoingTokens m_outgoingTokens;
+    ChatLines m_chatLines;
 };
 
 #endif

@@ -10,6 +10,7 @@
 #include "message-revision.h"
 #include "message-edit.h"
 #include "message-token.h"
+#include "message-token-signal.h"
 #include "login-step.h"
 #include "client-info.h"
 #include "receiving.h"
@@ -171,10 +172,12 @@ void PurpleTdClient::processUpdate(td::td_api::Object &update)
 
     case td::td_api::updateChatReadInbox::ID: {
         // Read up to a message, here or on another device: the UI hears it as
-        // "chat-read" with that message's token
+        // "chat-read" with that message's token, and once nothing is left
+        // unread, with the newest reaction line's too
         auto &readInbox = static_cast<const td::td_api::updateChatReadInbox &>(update);
-        std::string token = messageToken(readInbox.chat_id_, readInbox.last_read_inbox_message_id_);
-        if (!token.empty())
+        for (const std::string &token: m_chatLines.readUpTo(readInbox.chat_id_,
+                                                            readInbox.last_read_inbox_message_id_,
+                                                            readInbox.unread_count_ == 0))
             purple_signal_emit(purple_find_prpl(config::pluginId), "chat-read",
                                m_data.purpleAccount, token.c_str());
         break;
@@ -1278,7 +1281,7 @@ void PurpleTdClient::showReactions(int64_t chatId, int64_t messageId, const std:
     request->chat_id_    = chatId;
     request->message_id_ = messageId;
     m_transceiver.sendQuery(std::move(request),
-        [this, reactions, names](uint64_t, td::td_api::object_ptr<td::td_api::Object> object) {
+        [this, chatId, messageId, reactions, names](uint64_t, td::td_api::object_ptr<td::td_api::Object> object) {
             if (!object || (object->get_id() != td::td_api::message::ID))
                 return;
             const auto &message = static_cast<const td::td_api::message &>(*object);
@@ -1288,6 +1291,8 @@ void PurpleTdClient::showReactions(int64_t chatId, int64_t messageId, const std:
             const td::td_api::formattedText *text =
                 message.content_ ? editedText(*message.content_) : nullptr;
             std::string quoted = text ? snippet(text->text_) : std::string();
+            const time_t shownAt = time(NULL);
+            unsigned index = 0;
             for (const Reaction &reaction: reactions) {
                 auto name = names.find(reaction.sender);
                 // TRANSLATOR: In-chat notification, who reacted when Telegram does not tell
@@ -1299,7 +1304,13 @@ void PurpleTdClient::showReactions(int64_t chatId, int64_t messageId, const std:
                     ? formatMessage(_("{} reacted {}"), {who, how})
                     : formatMessage(_("{} reacted {} to “{}”"), {who, how, quoted});
                 char *escaped = purple_markup_escape_text(notice.c_str(), notice.size());
-                showChatNotification(m_data, *chat, escaped);
+                // A token of its own, so that the line is read with the chat
+                std::string token = reactionToken(chatId, messageId, shownAt, index++);
+                {
+                    MessageTokenScope tokenScope(m_data.purpleAccount, token);
+                    showChatNotification(m_data, *chat, escaped);
+                }
+                m_chatLines.shown(chatId, token);
                 g_free(escaped);
             }
         });

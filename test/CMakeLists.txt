@@ -87,6 +87,8 @@ add_executable(unit-tests EXCLUDE_FROM_ALL
     ../message-revision.cpp
     client-info-test.cpp
     ../client-info.cpp
+    chat-lines-test.cpp
+    ../chat-lines.cpp
 )
 set_property(TARGET unit-tests PROPERTY CXX_STANDARD 17)
 target_include_directories(unit-tests PRIVATE ${CMAKE_SOURCE_DIR})

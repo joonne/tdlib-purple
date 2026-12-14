@@ -77,6 +77,7 @@ add_library(telegram-tdlib SHARED
     message-reaction.cpp
     outgoing-tokens.cpp
     message-token-signal.cpp
+    chat-lines.cpp
 )
 
 # libpurple uses the deprecated glib-type `GParameter` and the deprecated glib-macro `G_CONST_RETURN`, which

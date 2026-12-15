@@ -952,6 +952,22 @@ static gboolean tgprpl_load (PurplePlugin *plugin)
                            purple_value_new(PURPLE_TYPE_SUBTYPE, PURPLE_SUBTYPE_ACCOUNT),
                            purple_value_new(PURPLE_TYPE_STRING), purple_value_new(PURPLE_TYPE_STRING),
                            purple_value_new(PURPLE_TYPE_STRING), purple_value_new(PURPLE_TYPE_STRING));
+    // A reaction to the message shown with this token, by the reactor's buddy
+    // name; an empty emoji takes theirs away. The line's own token comes with
+    // "message-token". A UI that shows the reaction itself returns TRUE;
+    // otherwise the text is written as a line, and a removal shows nothing:
+    //   "im-message-reacted"   gboolean (PurpleAccount *, const char *who, const char *reactor,
+    //                                    const char *token, const char *emoji, const char *text)
+    //   "chat-message-reacted" gboolean (PurpleAccount *, const char *room, const char *reactor,
+    //                                    const char *token, const char *emoji, const char *text)
+    for (const char *reacted: {"im-message-reacted", "chat-message-reacted"})
+        purple_signal_register(plugin, reacted,
+                               purple_marshal_BOOLEAN__POINTER_POINTER_POINTER_POINTER_POINTER_POINTER,
+                               purple_value_new(PURPLE_TYPE_BOOLEAN), 6,
+                               purple_value_new(PURPLE_TYPE_SUBTYPE, PURPLE_SUBTYPE_ACCOUNT),
+                               purple_value_new(PURPLE_TYPE_STRING), purple_value_new(PURPLE_TYPE_STRING),
+                               purple_value_new(PURPLE_TYPE_STRING), purple_value_new(PURPLE_TYPE_STRING),
+                               purple_value_new(PURPLE_TYPE_STRING));
     // "message-deleted": a message deleted for everyone, by its token
     //   void (PurpleAccount *account, const char *token)
     purple_signal_register(plugin, "message-deleted", purple_marshal_VOID__POINTER_POINTER, NULL, 2,
@@ -986,6 +1002,8 @@ static gboolean tgprpl_unload (PurplePlugin *plugin)
     purple_signal_unregister(plugin, "im-message-edited");
     purple_signal_unregister(plugin, "message-deleted");
     purple_signal_unregister(plugin, "chat-message-edited");
+    purple_signal_unregister(plugin, "im-message-reacted");
+    purple_signal_unregister(plugin, "chat-message-reacted");
     unregisterMessageTokenSignal(plugin);
     return TRUE;
 }

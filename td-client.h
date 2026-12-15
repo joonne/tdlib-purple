@@ -17,6 +17,13 @@ enum class BasicGroupMembership: uint8_t {
     NonCreator,
 };
 
+// Someone who reacted: the name to show, and their libpurple buddy name,
+// empty for a chat or someone unknown.
+struct Reactor {
+    std::string display;
+    std::string buddy;
+};
+
 class PurpleTdClient {
 public:
     PurpleTdClient(PurpleAccount *acct, ITransceiverBackend *testBackend);
@@ -111,7 +118,11 @@ private:
     void       showEditedMessage(const td::td_api::updateMessageEdited &update);
     void       showReactionChanges(const td::td_api::updateMessageInteractionInfo &update);
     void       showReactions(int64_t chatId, int64_t messageId, const std::vector<Reaction> &reactions,
-                             const std::map<int64_t, std::string> &names);
+                             const std::map<int64_t, Reactor> &reactors);
+    void       showRemovedReactions(int64_t chatId, int64_t messageId, const std::vector<int64_t> &removed,
+                                    const std::map<int64_t, Reactor> &reactors);
+    bool       announceReaction(const td::td_api::chat &chat, int64_t messageId, const Reactor &reactor,
+                                const std::string &emoji, const std::string &text);
 
     void       updateUserStatus(UserId userId, td::td_api::object_ptr<td::td_api::UserStatus> status);
     void       updateUser(td::td_api::object_ptr<td::td_api::user> user);
@@ -179,6 +190,7 @@ private:
     struct ReactionState {
         std::vector<ReactionSummary> summary;
         int32_t                      shownUntil = 0; // date of the latest shown
+        std::map<int64_t, Reactor>   reactors;       // everyone named so far
     };
     std::map<std::pair<int64_t, int64_t>, ReactionState> m_reactions;
     OutgoingTokens m_outgoingTokens;

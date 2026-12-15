@@ -43,6 +43,11 @@ std::vector<ReactionSummary> summaryOf(const td::td_api::messageReactions &react
 std::vector<Reaction> reactionsAdded(const std::vector<ReactionSummary> &before,
                                      const std::vector<ReactionSummary> &after, int64_t self);
 
+// Reactors named before who took their reaction away: known only when every
+// reactor is named now. Self is left out.
+std::vector<int64_t> reactionsRemoved(const std::vector<ReactionSummary> &before,
+                                      const std::vector<ReactionSummary> &after, int64_t self);
+
 // The start of a message on one line: whitespace collapsed, and cut after
 // 30 characters with "…".
 std::string snippet(const std::string &text);

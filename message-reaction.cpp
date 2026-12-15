@@ -125,3 +125,25 @@ std::vector<Reaction> reactionsAdded(const std::vector<ReactionSummary> &before,
     }
     return result;
 }
+
+static bool names(const std::vector<ReactionSummary> &summaries, int64_t sender)
+{
+    return std::any_of(summaries.begin(), summaries.end(), [sender](const ReactionSummary &summary) {
+        return std::find(summary.recent.begin(), summary.recent.end(), sender) != summary.recent.end();
+    });
+}
+
+std::vector<int64_t> reactionsRemoved(const std::vector<ReactionSummary> &before,
+                                      const std::vector<ReactionSummary> &after, int64_t self)
+{
+    std::vector<int64_t> result;
+    for (const ReactionSummary &now: after)
+        if (now.count != int32_t(now.recent.size()))
+            return result;
+    for (const ReactionSummary &then: before)
+        for (int64_t sender: then.recent)
+            if ((sender != self) && !names(after, sender) &&
+                (std::find(result.begin(), result.end(), sender) == result.end()))
+                result.push_back(sender);
+    return result;
+}

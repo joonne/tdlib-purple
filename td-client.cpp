@@ -1216,12 +1216,14 @@ void PurpleTdClient::showEditedMessage(const td::td_api::updateMessageEdited &up
         });
 }
 
-static void addName(std::map<int64_t, std::string> &names, TdAccountData &account,
+static void addName(std::map<int64_t, Reactor> &reactors, TdAccountData &account,
                     const td::td_api::object_ptr<td::td_api::MessageSender> &sender)
 {
     UserId user = getUserId(sender);
-    if (user.valid())
-        names[user.value()] = account.getDisplayName(user);
+    if (!user.valid())
+        return;
+    const td::td_api::user *known = account.getUser(user);
+    reactors[user.value()] = {account.getDisplayName(user), known ? getPurpleBuddyName(*known) : std::string()};
 }
 
 // Reactions to any message. Where TDLib lists who reacted and when, those
@@ -1242,14 +1244,21 @@ void PurpleTdClient::showReactionChanges(const td::td_api::updateMessageInteract
     const bool first = (known == m_reactions.end());
     ReactionState &state = m_reactions[key];
     state.summary = summary;
+    if (!first) {
+        const std::vector<int64_t> removed = reactionsRemoved(before, summary, m_data.options.myId);
+        if (!removed.empty())
+            showRemovedReactions(update.chat_id_, update.message_id_, removed, state.reactors);
+    }
     if (!reactions)
         return;
 
-    std::map<int64_t, std::string> names;
+    std::map<int64_t, Reactor> names;
     for (const auto &reaction: reactions->reactions_)
         if (reaction)
             for (const auto &sender: reaction->recent_sender_ids_)
                 addName(names, m_data, sender);
+    for (const auto &name: names)
+        state.reactors[name.first] = name.second;
 
     if (reactions->can_get_added_reactions_) {
         // A message first seen now: only reactions of the last minute are news
@@ -1269,10 +1278,12 @@ void PurpleTdClient::showReactionChanges(const td::td_api::updateMessageInteract
                 ReactionState &state = m_reactions[key];
                 std::vector<Reaction> fresh = addedSince(added, state.shownUntil);
                 state.shownUntil = std::max(state.shownUntil, latestAdded(added));
-                std::map<int64_t, std::string> all = names;
+                std::map<int64_t, Reactor> all = names;
                 for (const auto &reaction: added.reactions_)
                     if (reaction)
                         addName(all, m_data, reaction->sender_id_);
+                for (const auto &name: all)
+                    state.reactors[name.first] = name.second;
                 showReactions(key.first, key.second, fresh, all);
             });
         return;
@@ -1288,9 +1299,58 @@ void PurpleTdClient::showReactionChanges(const td::td_api::updateMessageInteract
                   reactionsAdded(before, summary, m_data.options.myId), names);
 }
 
-// One notice per reaction, quoting the start of the message reacted to.
+// Tells the UI of a reaction to the message from someone it knows, or that
+// they took it away (no emoji). True when the UI shows it itself.
+bool PurpleTdClient::announceReaction(const td::td_api::chat &chat, int64_t messageId, const Reactor &reactor,
+                                      const std::string &emoji, const std::string &text)
+{
+    const std::string target = m_outgoingTokens.tokenFor(chat.id_, messageId);
+    if (reactor.buddy.empty() || target.empty())
+        return false;
+    PurplePlugin *plugin = purple_find_prpl(config::pluginId);
+    const td::td_api::user *peer = m_data.getUser(getUserIdByPrivateChat(chat));
+    void *shown;
+    if (peer) {
+        const std::string who = getPurpleBuddyName(*peer);
+        shown = purple_signal_emit_return_1(plugin, "im-message-reacted", m_data.purpleAccount, who.c_str(),
+                                            reactor.buddy.c_str(), target.c_str(), emoji.c_str(), text.c_str());
+    } else {
+        const std::string room = getPurpleChatName(chat);
+        shown = purple_signal_emit_return_1(plugin, "chat-message-reacted", m_data.purpleAccount, room.c_str(),
+                                            reactor.buddy.c_str(), target.c_str(), emoji.c_str(), text.c_str());
+    }
+    return shown != nullptr;
+}
+
+// Reactions taken away: the UI drops them from the message. No line tells
+// of them, as before.
+void PurpleTdClient::showRemovedReactions(int64_t chatId, int64_t messageId, const std::vector<int64_t> &removed,
+                                          const std::map<int64_t, Reactor> &reactors)
+{
+    auto request = td::td_api::make_object<td::td_api::getMessage>();
+    request->chat_id_    = chatId;
+    request->message_id_ = messageId;
+    m_transceiver.sendQuery(std::move(request),
+        [this, messageId, removed, reactors](uint64_t, td::td_api::object_ptr<td::td_api::Object> object) {
+            if (!object || (object->get_id() != td::td_api::message::ID))
+                return;
+            const auto &message = static_cast<const td::td_api::message &>(*object);
+            const td::td_api::chat *chat = m_data.getChat(getChatId(message));
+            if (!chat)
+                return;
+            for (int64_t sender: removed) {
+                auto reactor = reactors.find(sender);
+                if (reactor != reactors.end())
+                    announceReaction(*chat, messageId, reactor->second, std::string(), std::string());
+            }
+        });
+}
+
+// One notice per reaction, quoting the start of the message reacted to. A
+// UI that keeps reactions on their message shows those of named people
+// itself; the rest are lines.
 void PurpleTdClient::showReactions(int64_t chatId, int64_t messageId, const std::vector<Reaction> &reactions,
-                                   const std::map<int64_t, std::string> &names)
+                                   const std::map<int64_t, Reactor> &reactors)
 {
     if (reactions.empty())
         return;
@@ -1298,7 +1358,7 @@ void PurpleTdClient::showReactions(int64_t chatId, int64_t messageId, const std:
     request->chat_id_    = chatId;
     request->message_id_ = messageId;
     m_transceiver.sendQuery(std::move(request),
-        [this, chatId, messageId, reactions, names](uint64_t, td::td_api::object_ptr<td::td_api::Object> object) {
+        [this, chatId, messageId, reactions, reactors](uint64_t, td::td_api::object_ptr<td::td_api::Object> object) {
             if (!object || (object->get_id() != td::td_api::message::ID))
                 return;
             const auto &message = static_cast<const td::td_api::message &>(*object);
@@ -1311,9 +1371,9 @@ void PurpleTdClient::showReactions(int64_t chatId, int64_t messageId, const std:
             const time_t shownAt = time(NULL);
             unsigned index = 0;
             for (const Reaction &reaction: reactions) {
-                auto name = names.find(reaction.sender);
+                auto reactor = reactors.find(reaction.sender);
                 // TRANSLATOR: In-chat notification, who reacted when Telegram does not tell
-                std::string who = (name != names.end()) ? name->second : std::string(_("Someone"));
+                std::string who = (reactor != reactors.end()) ? reactor->second.display : std::string(_("Someone"));
                 // TRANSLATOR: In-chat notification, a reaction given as a custom emoji
                 std::string how = reaction.emoji.empty() ? std::string(_("a custom emoji")) : reaction.emoji;
                 // TRANSLATOR: In-chat notification: who, which emoji, and the start of the message
@@ -1325,7 +1385,11 @@ void PurpleTdClient::showReactions(int64_t chatId, int64_t messageId, const std:
                 std::string token = reactionToken(chatId, messageId, shownAt, index++);
                 {
                     MessageTokenScope tokenScope(m_data.purpleAccount, token);
-                    showChatNotification(m_data, *chat, escaped);
+                    // A custom emoji has none to keep on the message
+                    const bool shown = !reaction.emoji.empty() && (reactor != reactors.end()) &&
+                                       announceReaction(*chat, messageId, reactor->second, reaction.emoji, notice);
+                    if (!shown)
+                        showChatNotification(m_data, *chat, escaped);
                 }
                 m_chatLines.shown(chatId, token);
                 g_free(escaped);

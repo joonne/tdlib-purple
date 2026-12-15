@@ -65,3 +65,31 @@ TEST(ReactionsAdded, NameNewReactorsAndCountTheRest)
     EXPECT_EQ((std::vector<Reaction>{{8, "👍"}, {0, "❤"}}),
               reactionsAdded(summaryOf(before), summaryOf(after), self));
 }
+
+// A reactor named before is gone when the message's reactors are all named
+// now and they are not among them. Changing one's emoji is no removal, and
+// ours are not news to us.
+TEST(ReactionsRemoved, AreNamedReactorsNoLongerThere)
+{
+    const int64_t self = 1;
+    td::td_api::messageReactions before;
+    before.reactions_.push_back(counted("👍", 2, {7, 8}));
+    before.reactions_.push_back(counted("❤", 1, {9}));
+    before.reactions_.push_back(counted("😂", 1, {self}));
+    td::td_api::messageReactions after;
+    after.reactions_.push_back(counted("👍", 1, {7}));
+    after.reactions_.push_back(counted("😮", 1, {9}));
+
+    EXPECT_EQ((std::vector<int64_t>{8}), reactionsRemoved(summaryOf(before), summaryOf(after), self));
+}
+
+// A recent list cut short may have only dropped the reactor.
+TEST(ReactionsRemoved, AreUnknownWhileSomeReactorsAreUnnamed)
+{
+    td::td_api::messageReactions before;
+    before.reactions_.push_back(counted("👍", 2, {7, 8}));
+    td::td_api::messageReactions after;
+    after.reactions_.push_back(counted("👍", 4, {9, 10, 7}));
+
+    EXPECT_EQ(std::vector<int64_t>(), reactionsRemoved(summaryOf(before), summaryOf(after), 1));
+}

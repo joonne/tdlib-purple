@@ -31,6 +31,7 @@ add_executable(tests EXCLUDE_FROM_ALL
     ${CMAKE_BINARY_DIR}/config.cpp
     ../client-utils.cpp
     ../receiving.cpp
+    ../history-gap.cpp
     ../format.cpp
     ../sticker.cpp
     ../file-transfer.cpp
@@ -132,9 +133,21 @@ target_include_directories(last-update-tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(last-update-tests PRIVATE gtest gtest_main pthread Td::TdStatic)
 add_dependencies(unit-tests last-update-tests)
 
+# Where fetching a chat's skipped messages stops.
+add_executable(history-gap-tests EXCLUDE_FROM_ALL
+    history-gap-test.cpp
+    ../history-gap.cpp
+    ../identifiers.cpp
+)
+set_property(TARGET history-gap-tests PROPERTY CXX_STANDARD 17)
+target_include_directories(history-gap-tests PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(history-gap-tests PRIVATE gtest gtest_main pthread Td::TdStatic)
+add_dependencies(unit-tests history-gap-tests)
+
 add_custom_target(run-unit-tests ${CMAKE_CURRENT_BINARY_DIR}/unit-tests
     COMMAND ${CMAKE_CURRENT_BINARY_DIR}/group-membership-tests
     COMMAND ${CMAKE_CURRENT_BINARY_DIR}/message-edit-tests
     COMMAND ${CMAKE_CURRENT_BINARY_DIR}/login-step-tests
     COMMAND ${CMAKE_CURRENT_BINARY_DIR}/last-update-tests
+    COMMAND ${CMAKE_CURRENT_BINARY_DIR}/history-gap-tests
     DEPENDS unit-tests)

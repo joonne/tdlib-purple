@@ -1,4 +1,5 @@
 #include "receiving.h"
+#include "history-gap.h"
 #include "client-utils.h"
 #include "format.h"
 #include "purple-info.h"
@@ -1116,8 +1117,8 @@ static void fetchHistoryResponse(TdAccountData &account, ChatId chatId, MessageI
                 purple_debug_warning(config::pluginId, "Erroneous message in history, stopping\n");
                 break;
             }
-            if (stopAt.valid() && (getId(*message) == stopAt)) {
-                purple_debug_misc(config::pluginId, "Found message %" G_GINT64_FORMAT ", stopping\n",
+            if (closesHistoryGap(getId(*message), stopAt)) {
+                purple_debug_misc(config::pluginId, "Reached message %" G_GINT64_FORMAT ", stopping\n",
                                   stopAt.value());
                 break;
             }

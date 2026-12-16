@@ -953,9 +953,11 @@ static gboolean tgprpl_load (PurplePlugin *plugin)
                            purple_value_new(PURPLE_TYPE_STRING), purple_value_new(PURPLE_TYPE_STRING),
                            purple_value_new(PURPLE_TYPE_STRING), purple_value_new(PURPLE_TYPE_STRING));
     // A reaction to the message shown with this token, by the reactor's buddy
-    // name; an empty emoji takes theirs away. The line's own token comes with
+    // name, empty for ours made on any device (which has no text); an empty
+    // emoji takes theirs away. The line's own token comes with
     // "message-token". A UI that shows the reaction itself returns TRUE;
-    // otherwise the text is written as a line, and a removal shows nothing:
+    // otherwise the text is written as a line, and a removal or ours shows
+    // nothing:
     //   "im-message-reacted"   gboolean (PurpleAccount *, const char *who, const char *reactor,
     //                                    const char *token, const char *emoji, const char *text)
     //   "chat-message-reacted" gboolean (PurpleAccount *, const char *room, const char *reactor,

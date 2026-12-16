@@ -40,11 +40,12 @@ TEST(AddedSince, AreOthersReactionsAfterTheLastShownOldestFirst)
 }
 
 static td::td_api::object_ptr<td::td_api::messageReaction>
-counted(const char *emoji, int32_t count, std::vector<int64_t> recent)
+counted(const char *emoji, int32_t count, std::vector<int64_t> recent, bool chosen = false)
 {
     auto reaction = td::td_api::make_object<td::td_api::messageReaction>();
     reaction->type_        = td::td_api::make_object<td::td_api::reactionTypeEmoji>(emoji);
     reaction->total_count_ = count;
+    reaction->is_chosen_   = chosen;
     for (int64_t user: recent)
         reaction->recent_sender_ids_.push_back(td::td_api::make_object<td::td_api::messageSenderUser>(user));
     return reaction;
@@ -92,4 +93,49 @@ TEST(ReactionsRemoved, AreUnknownWhileSomeReactorsAreUnnamed)
     after.reactions_.push_back(counted("👍", 4, {9, 10, 7}));
 
     EXPECT_EQ(std::vector<int64_t>(), reactionsRemoved(summaryOf(before), summaryOf(after), 1));
+}
+
+// Telegram marks the reaction we chose, wherever we chose it, named among
+// the reactors or not: ours goes on the message as on the device that made
+// it, and its taking away (no emoji) too.
+TEST(OwnReaction, IsTheChosenEmojiWhenItChanged)
+{
+    td::td_api::messageReactions none;
+    none.reactions_.push_back(counted("👍", 1, {7}));
+    td::td_api::messageReactions liked;
+    liked.reactions_.push_back(counted("👍", 2, {7}, true));
+    td::td_api::messageReactions loved;
+    loved.reactions_.push_back(counted("👍", 1, {7}));
+    loved.reactions_.push_back(counted("❤", 1, {}, true));
+
+    EXPECT_EQ((OwnReaction{true, "👍"}), ownReaction(summaryOf(none), summaryOf(liked), false));
+    EXPECT_EQ((OwnReaction{true, "❤"}), ownReaction(summaryOf(liked), summaryOf(loved), false));
+    EXPECT_EQ((OwnReaction{true, ""}), ownReaction(summaryOf(loved), summaryOf(none), false));
+    EXPECT_EQ((OwnReaction{false, ""}), ownReaction(summaryOf(liked), summaryOf(liked), false));
+}
+
+// A message first seen now may have had our reaction all along: telling it
+// again changes nothing, but telling its absence would for every message.
+TEST(OwnReaction, OnAMessageFirstSeenIsTheChosenOneOnly)
+{
+    td::td_api::messageReactions none;
+    none.reactions_.push_back(counted("👍", 1, {7}));
+    td::td_api::messageReactions liked;
+    liked.reactions_.push_back(counted("👍", 2, {7}, true));
+
+    EXPECT_EQ((OwnReaction{true, "👍"}), ownReaction({}, summaryOf(liked), true));
+    EXPECT_EQ((OwnReaction{false, ""}), ownReaction({}, summaryOf(none), true));
+}
+
+// A count grown by our own reaction, unnamed among the recent reactors, is
+// no one else's.
+TEST(ReactionsAdded, LeaveOutOursWhenUnnamed)
+{
+    const int64_t self = 1;
+    td::td_api::messageReactions before;
+    before.reactions_.push_back(counted("👍", 3, {7, 8, 9}));
+    td::td_api::messageReactions after;
+    after.reactions_.push_back(counted("👍", 4, {7, 8, 9}, true));
+
+    EXPECT_EQ(std::vector<Reaction>(), reactionsAdded(summaryOf(before), summaryOf(after), self));
 }

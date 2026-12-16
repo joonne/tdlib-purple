@@ -1249,6 +1249,12 @@ void PurpleTdClient::showReactionChanges(const td::td_api::updateMessageInteract
         if (!removed.empty())
             showRemovedReactions(update.chat_id_, update.message_id_, removed, state.reactors);
     }
+    const OwnReaction own = ownReaction(before, summary, first);
+    if (own.changed) {
+        const td::td_api::chat *chat = m_data.getChat(getChatId(update));
+        if (chat)
+            announceReaction(*chat, update.message_id_, std::string(), own.emoji, std::string());
+    }
     if (!reactions)
         return;
 
@@ -1299,13 +1305,14 @@ void PurpleTdClient::showReactionChanges(const td::td_api::updateMessageInteract
                   reactionsAdded(before, summary, m_data.options.myId), names);
 }
 
-// Tells the UI of a reaction to the message from someone it knows, or that
-// they took it away (no emoji). True when the UI shows it itself.
-bool PurpleTdClient::announceReaction(const td::td_api::chat &chat, int64_t messageId, const Reactor &reactor,
+// Tells the UI of a reaction to the message from the reactor (by buddy name,
+// none for ours, as for edits), or that they took it away (no emoji). True
+// when the UI shows it itself.
+bool PurpleTdClient::announceReaction(const td::td_api::chat &chat, int64_t messageId, const std::string &reactor,
                                       const std::string &emoji, const std::string &text)
 {
     const std::string target = m_outgoingTokens.tokenFor(chat.id_, messageId);
-    if (reactor.buddy.empty() || target.empty())
+    if (target.empty())
         return false;
     PurplePlugin *plugin = purple_find_prpl(config::pluginId);
     const td::td_api::user *peer = m_data.getUser(getUserIdByPrivateChat(chat));
@@ -1313,11 +1320,11 @@ bool PurpleTdClient::announceReaction(const td::td_api::chat &chat, int64_t mess
     if (peer) {
         const std::string who = getPurpleBuddyName(*peer);
         shown = purple_signal_emit_return_1(plugin, "im-message-reacted", m_data.purpleAccount, who.c_str(),
-                                            reactor.buddy.c_str(), target.c_str(), emoji.c_str(), text.c_str());
+                                            reactor.c_str(), target.c_str(), emoji.c_str(), text.c_str());
     } else {
         const std::string room = getPurpleChatName(chat);
         shown = purple_signal_emit_return_1(plugin, "chat-message-reacted", m_data.purpleAccount, room.c_str(),
-                                            reactor.buddy.c_str(), target.c_str(), emoji.c_str(), text.c_str());
+                                            reactor.c_str(), target.c_str(), emoji.c_str(), text.c_str());
     }
     return shown != nullptr;
 }
@@ -1340,8 +1347,8 @@ void PurpleTdClient::showRemovedReactions(int64_t chatId, int64_t messageId, con
                 return;
             for (int64_t sender: removed) {
                 auto reactor = reactors.find(sender);
-                if (reactor != reactors.end())
-                    announceReaction(*chat, messageId, reactor->second, std::string(), std::string());
+                if ((reactor != reactors.end()) && !reactor->second.buddy.empty())
+                    announceReaction(*chat, messageId, reactor->second.buddy, std::string(), std::string());
             }
         });
 }
@@ -1387,7 +1394,9 @@ void PurpleTdClient::showReactions(int64_t chatId, int64_t messageId, const std:
                     MessageTokenScope tokenScope(m_data.purpleAccount, token);
                     // A custom emoji has none to keep on the message
                     const bool shown = !reaction.emoji.empty() && (reactor != reactors.end()) &&
-                                       announceReaction(*chat, messageId, reactor->second, reaction.emoji, notice);
+                                       !reactor->second.buddy.empty() &&
+                                       announceReaction(*chat, messageId, reactor->second.buddy,
+                                                        reaction.emoji, notice);
                     if (!shown)
                         showChatNotification(m_data, *chat, escaped);
                 }

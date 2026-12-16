@@ -79,6 +79,7 @@ DEFINE_ID_CLASS(ChatId, int64_t)
     friend ChatId getChatId(const td::td_api::updateChatLastMessage &update);
     friend ChatId getChatId(const td::td_api::updateDeleteMessages &update);
     friend ChatId getChatId(const td::td_api::updateChatReadOutbox &update);
+    friend ChatId getChatId(const td::td_api::updateMessageInteractionInfo &update);
 };
 
 DEFINE_ID_CLASS(BasicGroupId, int64_t)
@@ -132,6 +133,7 @@ ChatId       getChatId(const td::td_api::updateChatAction &update);
 ChatId       getChatId(const td::td_api::updateChatLastMessage &update);
 ChatId       getChatId(const td::td_api::updateDeleteMessages &update);
 ChatId       getChatId(const td::td_api::updateChatReadOutbox &update);
+ChatId       getChatId(const td::td_api::updateMessageInteractionInfo &update);
 
 BasicGroupId getBasicGroupId(const td::td_api::updateBasicGroupFullInfo &update);
 BasicGroupId getBasicGroupId(const td::td_api::chatTypeBasicGroup &chatType);

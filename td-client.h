@@ -121,7 +121,7 @@ private:
                              const std::map<int64_t, Reactor> &reactors);
     void       showRemovedReactions(int64_t chatId, int64_t messageId, const std::vector<int64_t> &removed,
                                     const std::map<int64_t, Reactor> &reactors);
-    bool       announceReaction(const td::td_api::chat &chat, int64_t messageId, const Reactor &reactor,
+    bool       announceReaction(const td::td_api::chat &chat, int64_t messageId, const std::string &reactor,
                                 const std::string &emoji, const std::string &text);
 
     void       updateUserStatus(UserId userId, td::td_api::object_ptr<td::td_api::UserStatus> status);

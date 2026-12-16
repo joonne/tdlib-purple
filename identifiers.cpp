@@ -117,6 +117,11 @@ ChatId getChatId(const td::td_api::updateChatReadOutbox &update)
     return ChatId(update.chat_id_);
 }
 
+ChatId getChatId(const td::td_api::updateMessageInteractionInfo &update)
+{
+    return ChatId(update.chat_id_);
+}
+
 ChatId getChatId(const td::td_api::messageOriginChannel &forwardOrigin)
 {
     return ChatId(forwardOrigin.chat_id_);

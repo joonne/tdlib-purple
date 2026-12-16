@@ -91,7 +91,8 @@ std::vector<ReactionSummary> summaryOf(const td::td_api::messageReactions &react
     for (const auto &reaction: reactions.reactions_) {
         if (!reaction)
             continue;
-        ReactionSummary summary{emojiOf(reaction->type_.get()), reaction->total_count_, {}};
+        ReactionSummary summary{emojiOf(reaction->type_.get()), reaction->total_count_, {},
+                                reaction->is_chosen_};
         for (const auto &sender: reaction->recent_sender_ids_)
             summary.recent.push_back(senderOf(sender.get()));
         result.push_back(summary);
@@ -120,7 +121,9 @@ std::vector<Reaction> reactionsAdded(const std::vector<ReactionSummary> &before,
         for (int64_t sender: named)
             if (sender != self)
                 result.push_back({sender, now.emoji});
-        if (named.empty() && (now.count > (then ? then->count : 0)))
+        // Ours, unnamed, grows the count too
+        const int32_t ours = (now.chosen && !(then && then->chosen)) ? 1 : 0;
+        if (named.empty() && (now.count - ours > (then ? then->count : 0)))
             result.push_back({0, now.emoji});
     }
     return result;
@@ -146,4 +149,19 @@ std::vector<int64_t> reactionsRemoved(const std::vector<ReactionSummary> &before
                 (std::find(result.begin(), result.end(), sender) == result.end()))
                 result.push_back(sender);
     return result;
+}
+
+static std::string chosenEmoji(const std::vector<ReactionSummary> &summaries)
+{
+    auto chosen = std::find_if(summaries.begin(), summaries.end(),
+                               [](const ReactionSummary &summary) { return summary.chosen; });
+    return (chosen != summaries.end()) ? chosen->emoji : std::string();
+}
+
+OwnReaction ownReaction(const std::vector<ReactionSummary> &before,
+                        const std::vector<ReactionSummary> &after, bool first)
+{
+    const std::string now = chosenEmoji(after);
+    const bool changed    = first ? !now.empty() : (now != chosenEmoji(before));
+    return OwnReaction{changed, changed ? now : std::string()};
 }

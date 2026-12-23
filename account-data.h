@@ -308,6 +308,12 @@ public:
     // The UI's token for the message being sent ("outgoing-token" signal),
     // taken by the first send request
     std::string outgoingToken;
+    // The message that the message being sent replies to ("outgoing-reply-to"
+    // signal), taken by the first send request to its chat; no chat for none
+    struct {
+        int64_t chatId    = 0;
+        int64_t messageId = 0;
+    } outgoingReplyTo;
 
     PurpleAccount *const  purpleAccount;
     TdTransceiver        &transceiver;

@@ -346,8 +346,9 @@ static int tgprpl_send_im (PurpleConnection *gc, const char *who, const char *me
     PurpleTdClient *tdClient = static_cast<PurpleTdClient *>(purple_connection_get_protocol_data(gc));
     purple_debug_misc(config::pluginId, "tgprpl_send_im to '%s' flags=0x%x\n", who, (unsigned)flags);
     int result = tdClient->sendMessage(who, message);
-    // A token the send did not take is not for the next message
+    // A token or reply the send did not take is not for the next message
     tdClient->setOutgoingToken(nullptr);
+    tdClient->setOutgoingReplyTo(nullptr);
     return result;
 }
 
@@ -605,7 +606,11 @@ static int tgprpl_send_chat (PurpleConnection *gc, int id, const char *message, 
     purple_debug_misc(config::pluginId, "Sending group chat message: purple chat id %d, flags=0x%x\n",
                       id, (unsigned)flags);
     PurpleTdClient *tdClient = static_cast<PurpleTdClient *>(purple_connection_get_protocol_data(gc));
-    return tdClient->sendGroupMessage(id, message);
+    int result = tdClient->sendGroupMessage(id, message);
+    // As in private chats
+    tdClient->setOutgoingToken(nullptr);
+    tdClient->setOutgoingReplyTo(nullptr);
+    return result;
 }
 
 static void tgprpl_rename_buddy(PurpleConnection *gc, const char *who, const char *alias)
@@ -919,6 +924,35 @@ static void outgoingTokenCb(PurpleAccount *account, const char *token, gpointer)
         tdClient->setOutgoingToken(token);
 }
 
+// "outgoing-reply-to": the message the UI is about to send (see
+// "outgoing-token") replies to the message with this token
+//   void (PurpleAccount *account, const char *token)
+static void outgoingReplyToCb(PurpleAccount *account, const char *token, gpointer)
+{
+    PurpleTdClient *tdClient = getTdClient(account);
+    if (tdClient)
+        tdClient->setOutgoingReplyTo(token);
+}
+
+// "send-reaction": our reaction to the message with this token, or our taking
+// away of that emoji; FALSE when the token names no message
+//   gboolean (PurpleAccount *account, const char *token, const char *emoji, guint remove)
+static gboolean sendReactionCb(PurpleAccount *account, const char *token, const char *emoji,
+                               guint remove, gpointer)
+{
+    PurpleTdClient *tdClient = getTdClient(account);
+    return tdClient && tdClient->sendReaction(token, emoji, remove != 0);
+}
+
+// "edit-message": our message with this token gets the text; FALSE when the
+// token names no message
+//   gboolean (PurpleAccount *account, const char *token, const char *text)
+static gboolean editMessageCb(PurpleAccount *account, const char *token, const char *text, gpointer)
+{
+    PurpleTdClient *tdClient = getTdClient(account);
+    return tdClient && tdClient->editMessage(token, text);
+}
+
 static gboolean tgprpl_load (PurplePlugin *plugin)
 {
     registerMessageTokenSignal(plugin);
@@ -930,6 +964,30 @@ static gboolean tgprpl_load (PurplePlugin *plugin)
                            purple_value_new(PURPLE_TYPE_SUBTYPE, PURPLE_SUBTYPE_ACCOUNT),
                            purple_value_new(PURPLE_TYPE_STRING));
     purple_signal_connect(plugin, "outgoing-token", plugin, PURPLE_CALLBACK(outgoingTokenCb), NULL);
+    purple_signal_register(plugin, "outgoing-reply-to", purple_marshal_VOID__POINTER_POINTER, NULL, 2,
+                           purple_value_new(PURPLE_TYPE_SUBTYPE, PURPLE_SUBTYPE_ACCOUNT),
+                           purple_value_new(PURPLE_TYPE_STRING));
+    purple_signal_connect(plugin, "outgoing-reply-to", plugin, PURPLE_CALLBACK(outgoingReplyToCb), NULL);
+    purple_signal_register(plugin, "send-reaction", purple_marshal_BOOLEAN__POINTER_POINTER_POINTER_UINT,
+                           purple_value_new(PURPLE_TYPE_BOOLEAN), 4,
+                           purple_value_new(PURPLE_TYPE_SUBTYPE, PURPLE_SUBTYPE_ACCOUNT),
+                           purple_value_new(PURPLE_TYPE_STRING), purple_value_new(PURPLE_TYPE_STRING),
+                           purple_value_new(PURPLE_TYPE_UINT));
+    purple_signal_connect(plugin, "send-reaction", plugin, PURPLE_CALLBACK(sendReactionCb), NULL);
+    purple_signal_register(plugin, "edit-message", purple_marshal_BOOLEAN__POINTER_POINTER_POINTER,
+                           purple_value_new(PURPLE_TYPE_BOOLEAN), 3,
+                           purple_value_new(PURPLE_TYPE_SUBTYPE, PURPLE_SUBTYPE_ACCOUNT),
+                           purple_value_new(PURPLE_TYPE_STRING), purple_value_new(PURPLE_TYPE_STRING));
+    purple_signal_connect(plugin, "edit-message", plugin, PURPLE_CALLBACK(editMessageCb), NULL);
+    // "outgoing-message-sent": the message the UI sent with this token (see
+    // "outgoing-token") was sent, and is known to Telegram by the other. A UI
+    // that renames its message returns TRUE: the plugin names it by the
+    // Telegram token from then on, as in later sessions.
+    //   gboolean (PurpleAccount *account, const char *token, const char *telegramToken)
+    purple_signal_register(plugin, "outgoing-message-sent", purple_marshal_BOOLEAN__POINTER_POINTER_POINTER,
+                           purple_value_new(PURPLE_TYPE_BOOLEAN), 3,
+                           purple_value_new(PURPLE_TYPE_SUBTYPE, PURPLE_SUBTYPE_ACCOUNT),
+                           purple_value_new(PURPLE_TYPE_STRING), purple_value_new(PURPLE_TYPE_STRING));
     // "chat-read": the chat was read up to the message with this token, here
     // or on another device
     //   void (PurpleAccount *account, const char *token)
@@ -999,6 +1057,10 @@ static gboolean tgprpl_unload (PurplePlugin *plugin)
 {
     purple_signal_unregister(plugin, "mark-read");
     purple_signal_unregister(plugin, "outgoing-token");
+    purple_signal_unregister(plugin, "outgoing-message-sent");
+    purple_signal_unregister(plugin, "outgoing-reply-to");
+    purple_signal_unregister(plugin, "send-reaction");
+    purple_signal_unregister(plugin, "edit-message");
     purple_signal_unregister(plugin, "message-read");
     purple_signal_unregister(plugin, "chat-read");
     purple_signal_unregister(plugin, "im-message-edited");

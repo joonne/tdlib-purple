@@ -40,6 +40,15 @@ public:
     void showReadOutbox(const td::td_api::updateChatReadOutbox &update);
     // The UI's token for the message about to be sent.
     void setOutgoingToken(const char *token) { m_data.outgoingToken = token ? token : ""; }
+    // The message with this token is what the message about to be sent
+    // replies to; none for no token.
+    void setOutgoingReplyTo(const char *token);
+    // Our reaction to the message with this token, or its taking away; false
+    // for a token naming no message.
+    bool sendReaction(const char *token, const char *emoji, bool remove);
+    // Our edit of our message with this token; false for a token naming no
+    // message.
+    bool editMessage(const char *token, const char *text);
 
     void addContact(const std::string &purpleName, const std::string &alias, const std::string &groupName);
     void renameContact(const char *buddyName, const char *newAlias);

@@ -800,6 +800,10 @@ int transmitMessage(ChatId chatId, const char *message, TdTransceiver &transceiv
     for (const MessagePart &input: parts) {
         td::td_api::object_ptr<td::td_api::sendMessage> sendMessageRequest = td::td_api::make_object<td::td_api::sendMessage>();
         sendMessageRequest->chat_id_ = chatId.value();
+        if ((account.outgoingReplyTo.chatId != 0) && (account.outgoingReplyTo.chatId == chatId.value()))
+            sendMessageRequest->reply_to_ = td::td_api::make_object<td::td_api::inputMessageReplyToMessage>(
+                account.outgoingReplyTo.messageId, nullptr);
+        account.outgoingReplyTo = {};
         char *tempFileName = NULL;
         bool  hasImage     = false;
 

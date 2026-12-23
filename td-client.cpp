@@ -174,8 +174,17 @@ void PurpleTdClient::processUpdate(td::td_api::Object &update)
         purple_debug_misc(config::pluginId, "Incoming update: message %" G_GINT64_FORMAT " send succeeded\n",
                           sendSucceeded.old_message_id_);
         removeTempFile(sendSucceeded.old_message_id_);
-        if (sendSucceeded.message_)
-            m_outgoingTokens.sent(sendSucceeded.old_message_id_, sendSucceeded.message_->id_);
+        if (sendSucceeded.message_) {
+            // The UI may rename the message it sent by its Telegram token, which
+            // stays the same across sessions
+            const td::td_api::message &message = *sendSucceeded.message_;
+            const std::string uiToken = m_outgoingTokens.sent(sendSucceeded.old_message_id_, message.id_);
+            const std::string token   = messageToken(message.chat_id_, message.id_);
+            if (!uiToken.empty() && !token.empty() &&
+                purple_signal_emit_return_1(purple_find_prpl(config::pluginId), "outgoing-message-sent",
+                                            m_data.purpleAccount, uiToken.c_str(), token.c_str()))
+                m_outgoingTokens.renamed(message.id_);
+        }
         break;
     }
 
@@ -1125,6 +1134,50 @@ void PurpleTdClient::markRead(const char *token)
     request->message_ids_.push_back(messageId);
     request->force_read_ = true;
     m_transceiver.sendQuery(std::move(request), nullptr);
+}
+
+void PurpleTdClient::setOutgoingReplyTo(const char *token)
+{
+    m_data.outgoingReplyTo = {};
+    int64_t chatId    = 0;
+    int64_t messageId = 0;
+    if (token && m_outgoingTokens.messageFor(token, chatId, messageId)) {
+        m_data.outgoingReplyTo.chatId    = chatId;
+        m_data.outgoingReplyTo.messageId = messageId;
+    }
+}
+
+bool PurpleTdClient::sendReaction(const char *token, const char *emoji, bool remove)
+{
+    int64_t chatId    = 0;
+    int64_t messageId = 0;
+    if (!token || !emoji || !*emoji || !m_outgoingTokens.messageFor(token, chatId, messageId))
+        return false;
+    auto reaction = td::td_api::make_object<td::td_api::reactionTypeEmoji>(emoji);
+    if (remove)
+        m_transceiver.sendQuery(td::td_api::make_object<td::td_api::removeMessageReaction>(
+                                    chatId, messageId, std::move(reaction)),
+                                nullptr);
+    else
+        m_transceiver.sendQuery(td::td_api::make_object<td::td_api::addMessageReaction>(
+                                    chatId, messageId, std::move(reaction), false, true),
+                                nullptr);
+    return true;
+}
+
+bool PurpleTdClient::editMessage(const char *token, const char *text)
+{
+    int64_t chatId    = 0;
+    int64_t messageId = 0;
+    if (!token || !text || !m_outgoingTokens.messageFor(token, chatId, messageId))
+        return false;
+    auto content          = td::td_api::make_object<td::td_api::inputMessageText>();
+    content->text_        = td::td_api::make_object<td::td_api::formattedText>();
+    content->text_->text_ = text;
+    m_transceiver.sendQuery(td::td_api::make_object<td::td_api::editMessageText>(
+                                chatId, messageId, nullptr, std::move(content)),
+                            nullptr);
+    return true;
 }
 
 void PurpleTdClient::sendReadReceipts(PurpleConversation *conversation)

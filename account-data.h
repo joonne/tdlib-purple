@@ -135,6 +135,8 @@ struct TgMessageInfo {
     bool        sentLocally = false; // For outgoing messages, whether sent by this very client
     MessageId   repliedMessageId;
     td::td_api::object_ptr<td::td_api::message> repliedMessage;
+    std::string replyToken;  // the replied message's message-token
+    std::string replyQuote;  // the part of it the reply picked, if any
     std::string forwardedFrom;
 
     void assign(const TgMessageInfo &other)
@@ -147,6 +149,8 @@ struct TgMessageInfo {
         sentLocally = other.sentLocally;
         repliedMessageId = other.repliedMessageId;
         repliedMessage = nullptr;
+        replyToken = other.replyToken;
+        replyQuote = other.replyQuote;
         forwardedFrom = other.forwardedFrom;
     }
 };

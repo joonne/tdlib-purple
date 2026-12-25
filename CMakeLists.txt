@@ -76,6 +76,7 @@ add_library(telegram-tdlib SHARED
     history-gap.cpp
     client-info.cpp
     message-reaction.cpp
+    message-reply.cpp
     outgoing-tokens.cpp
     message-token-signal.cpp
     chat-lines.cpp

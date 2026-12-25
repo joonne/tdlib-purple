@@ -4,6 +4,8 @@
 #include "account-data.h"
 #include <purple.h>
 
+struct ReplyLink;
+
 std::string makeNoticeWithSender(const td::td_api::chat &chat, const TgMessageInfo &message,
                                  const char *noticeText, PurpleAccount *account);
 std::string getMessageText(const td::td_api::formattedText &text);
@@ -13,7 +15,8 @@ void showMessageText(TdAccountData &account, const td::td_api::chat &chat, const
                      const char *text, const char *notification, uint32_t extraFlags = 0);
 void showMessageTextIm(TdAccountData &account, const char *purpleUserName, const char *text,
                        const char *notification, time_t timestamp, PurpleMessageFlags flags,
-                       ChatId chatId = ChatId::invalid, MessageId messageId = MessageId::invalid);
+                       ChatId chatId = ChatId::invalid, MessageId messageId = MessageId::invalid,
+                       const ReplyLink *reply = nullptr);
 void showChatNotification(TdAccountData &account, const td::td_api::chat &chat,
                           const char *notification, PurpleMessageFlags extraFlags = (PurpleMessageFlags)0);
 void showChatNotification(TdAccountData &account, const td::td_api::chat &chat,

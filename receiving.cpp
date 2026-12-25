@@ -9,6 +9,7 @@
 #include "call.h"
 #include "message-token.h"
 #include "message-token-signal.h"
+#include "message-reply.h"
 #include <algorithm>
 
 enum {
@@ -87,13 +88,14 @@ void sendConversationReadReceipts(TdAccountData &account, PurpleConversation *co
 
 void showMessageTextIm(TdAccountData &account, const char *purpleUserName, const char *text,
                        const char *notification, time_t timestamp, PurpleMessageFlags flags,
-                       ChatId chatId, MessageId messageId)
+                       ChatId chatId, MessageId messageId, const ReplyLink *reply)
 {
     PurpleConversation *conv = NULL;
 
     if (text) {
         MessageTokenScope tokenScope(account.purpleAccount,
                                      messageToken(chatId.value(), messageId.value()));
+        MessageReplyScope replyScope(account.purpleAccount, reply);
         if (flags & PURPLE_MESSAGE_SEND) {
             // serv_got_im seems to work for messages sent from another client, but not for
             // echoed messages from this client. Therefore, this (code snippet from facebook plugin).
@@ -126,7 +128,8 @@ void showMessageTextIm(TdAccountData &account, const char *purpleUserName, const
 
 static void showMessageTextChat(TdAccountData &account, const td::td_api::chat &chat,
                                 const TgMessageInfo &message, const char *text,
-                                const char *notification, PurpleMessageFlags flags)
+                                const char *notification, PurpleMessageFlags flags,
+                                const ReplyLink *reply)
 {
     // Again, doing what facebook plugin does
     int purpleId = account.getPurpleChatId(getId(chat));
@@ -136,6 +139,7 @@ static void showMessageTextChat(TdAccountData &account, const td::td_api::chat &
         // As for private chats: the UI gets a stable token per shown message
         MessageTokenScope tokenScope(account.purpleAccount,
                                      messageToken(getId(chat).value(), message.id.value()));
+        MessageReplyScope replyScope(account.purpleAccount, reply);
         if (flags & PURPLE_MESSAGE_SEND) {
             if (conv)
                 purple_conv_chat_write(conv, purple_account_get_name_for_display(account.purpleAccount),
@@ -166,21 +170,9 @@ static void showMessageTextChat(TdAccountData &account, const td::td_api::chat &
         sendConversationReadReceipts(account, baseConv);
 }
 
-static std::string quoteMessage(const td::td_api::message *message, TdAccountData &account)
+// The replied message's text, or what it is (such as "[photo] caption")
+static std::string repliedText(const td::td_api::message *message)
 {
-    const td::td_api::user *originalAuthor = nullptr;
-    if (message)
-        originalAuthor = account.getUser(getSenderUserId(*message));
-
-    std::string originalName;
-    if (originalAuthor)
-        originalName = account.getDisplayName(*originalAuthor);
-    else {
-        // message == NULL means it could not be fetched, or took too long to fetch
-        // TRANSLATOR: In-line placeholder if the original author of a quote is unknown. Is at the beginning of the line if and only if you make it so, see "<b>&bt {} wrote:"...
-        originalName = _("Unknown user");
-    }
-
     std::string text;
     if (!message || !message->content_) {
         // TRANSLATOR: In-chat placeholder when something unknown is being replied to.
@@ -244,11 +236,49 @@ static std::string quoteMessage(const td::td_api::message *message, TdAccountDat
             break;
     }
 
+    return text;
+}
+
+static std::string quoteMessage(const td::td_api::message *message, TdAccountData &account)
+{
+    const td::td_api::user *originalAuthor = nullptr;
+    if (message)
+        originalAuthor = account.getUser(getSenderUserId(*message));
+
+    std::string originalName;
+    if (originalAuthor)
+        originalName = account.getDisplayName(*originalAuthor);
+    else {
+        // message == NULL means it could not be fetched, or took too long to fetch
+        // TRANSLATOR: In-line placeholder if the original author of a quote is unknown. Is at the beginning of the line if and only if you make it so, see "<b>&bt {} wrote:"...
+        originalName = _("Unknown user");
+    }
+
+    std::string text = repliedText(message);
     for (unsigned i = 0; i < text.size(); i++)
         if (text[i] == '\n') text[i] = ' ';
 
     // TRANSLATOR: In-chat notification of a reply. Arguments will be username and the original text or description thereof. Please preserve the HTML.
     return formatMessage(_("<b>&gt; {0} wrote:</b>\n&gt; {1}"), {originalName, text});
+}
+
+// What the reply links to: the replied message, by its sender's buddy name
+// (none for ours), and the part of it the reply quotes. False when the
+// replied message could not be fetched, or was not sent by a user.
+static bool replyLink(TdAccountData &account, const TgMessageInfo &message, ReplyLink &link)
+{
+    const td::td_api::message *replied = message.repliedMessage.get();
+    if (message.replyToken.empty() || !replied)
+        return false;
+    if (!replied->is_outgoing_) {
+        const td::td_api::user *author = account.getUser(getSenderUserId(*replied));
+        if (!author)
+            return false;
+        link.sender = getPurpleBuddyName(*author);
+    }
+    link.token = message.replyToken;
+    link.text  = message.replyQuote.empty() ? repliedText(replied) : message.replyQuote;
+    return true;
 }
 
 void showMessageText(TdAccountData &account, const td::td_api::chat &chat, const TgMessageInfo &message,
@@ -276,6 +306,9 @@ void showMessageText(TdAccountData &account, const td::td_api::chat &chat, const
     if (!newText.empty())
         text = newText.c_str();
 
+    ReplyLink link;
+    const ReplyLink *reply = replyLink(account, message, link) ? &link : nullptr;
+
     const td::td_api::user *privateUser = account.getUserByPrivateChat(chat);
     if (privateUser) {
         std::string userName = getPurpleBuddyName(*privateUser);
@@ -285,18 +318,18 @@ void showMessageText(TdAccountData &account, const td::td_api::chat &chat, const
         if (!purple_find_buddy(account.purpleAccount, userName.c_str()))
             userName = account.getDisplayName(*privateUser);
         showMessageTextIm(account, userName.c_str(), text, notification, message.timestamp, flags,
-                          getId(chat), message.id);
+                          getId(chat), message.id, reply);
     }
 
     SecretChatId secretChatId = getSecretChatId(chat);
     if (secretChatId.valid()) {
         std::string userName = getSecretChatBuddyName(secretChatId);
         showMessageTextIm(account, userName.c_str(), text, notification, message.timestamp, flags,
-                          getId(chat), message.id);
+                          getId(chat), message.id, reply);
     }
 
     if (getBasicGroupId(chat).valid() || getSupergroupId(chat).valid())
-        showMessageTextChat(account, chat, message, text, notification, flags);
+        showMessageTextChat(account, chat, message, text, notification, flags, reply);
 }
 
 void showChatNotification(TdAccountData &account, const td::td_api::chat &chat,
@@ -802,6 +835,8 @@ void makeFullMessage(const td::td_api::chat &chat, td::td_api::object_ptr<td::td
     messageInfo.outgoing         = message->is_outgoing_;
     messageInfo.sentLocally      = (message->sending_state_ != nullptr);
     messageInfo.repliedMessageId = getReplyMessageId(*message);
+    messageInfo.replyToken       = replyToken(*message);
+    messageInfo.replyQuote       = pickedQuote(*message);
 
     if (message->forward_info_)
         messageInfo.forwardedFrom = getForwardSource(*message->forward_info_, account);

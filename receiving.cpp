@@ -289,9 +289,13 @@ void showMessageText(TdAccountData &account, const td::td_api::chat &chat, const
     if (message.outgoing && !message.sentLocally)
         flags = (PurpleMessageFlags) (flags | PURPLE_MESSAGE_REMOTE_SEND);
 
+    ReplyLink link;
+    const ReplyLink *reply = replyLink(account, message, link) ? &link : nullptr;
+
     std::string newText;
     if (text) {
-        if (message.repliedMessageId.valid())
+        // A UI that shows the reply's link has no use for the quote line
+        if (message.repliedMessageId.valid() && !(reply && uiShowsReplies(account.purpleAccount)))
             newText = quoteMessage(message.repliedMessage.get(), account);
         if (!message.forwardedFrom.empty()) {
             if (!newText.empty())
@@ -305,9 +309,6 @@ void showMessageText(TdAccountData &account, const td::td_api::chat &chat, const
     }
     if (!newText.empty())
         text = newText.c_str();
-
-    ReplyLink link;
-    const ReplyLink *reply = replyLink(account, message, link) ? &link : nullptr;
 
     const td::td_api::user *privateUser = account.getUserByPrivateChat(chat);
     if (privateUser) {

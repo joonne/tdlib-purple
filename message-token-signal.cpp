@@ -2,6 +2,7 @@
 
 static const char  *signalName   = "message-token";
 static const char  *replySignal  = "message-reply-to";
+static const char  *showsSignal  = "ui-shows-replies";
 static PurplePlugin *signalPlugin = nullptr;
 
 void registerMessageTokenSignal(PurplePlugin *plugin)
@@ -14,10 +15,14 @@ void registerMessageTokenSignal(PurplePlugin *plugin)
                            NULL, 4, purple_value_new(PURPLE_TYPE_SUBTYPE, PURPLE_SUBTYPE_ACCOUNT),
                            purple_value_new(PURPLE_TYPE_STRING), purple_value_new(PURPLE_TYPE_STRING),
                            purple_value_new(PURPLE_TYPE_STRING));
+    purple_signal_register(plugin, showsSignal, purple_marshal_BOOLEAN__POINTER,
+                           purple_value_new(PURPLE_TYPE_BOOLEAN), 1,
+                           purple_value_new(PURPLE_TYPE_SUBTYPE, PURPLE_SUBTYPE_ACCOUNT));
 }
 
 void unregisterMessageTokenSignal(PurplePlugin *plugin)
 {
+    purple_signal_unregister(plugin, showsSignal);
     purple_signal_unregister(plugin, replySignal);
     purple_signal_unregister(plugin, signalName);
     signalPlugin = nullptr;
@@ -35,6 +40,11 @@ MessageTokenScope::~MessageTokenScope()
 {
     if (m_active)
         purple_signal_emit(signalPlugin, signalName, m_account, static_cast<const char *>(NULL));
+}
+
+bool uiShowsReplies(PurpleAccount *account)
+{
+    return signalPlugin && purple_signal_emit_return_1(signalPlugin, showsSignal, account);
 }
 
 MessageReplyScope::MessageReplyScope(PurpleAccount *account, const ReplyLink *reply)

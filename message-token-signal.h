@@ -24,6 +24,13 @@
 // name (empty for ours) and the text the reply quotes right before the reply
 // is written, inside its "message-token", and with NULLs right after. A UI
 // that links replies to what they reply to attaches it in write_im/write_conv.
+//
+// "ui-shows-replies", asked before a reply's text is made:
+//
+//   gboolean (PurpleAccount *account)
+//
+// A UI that shows what a reply replies to from "message-reply-to" returns
+// TRUE; the reply's text then leaves out its quote line.
 void registerMessageTokenSignal(PurplePlugin *plugin);
 void unregisterMessageTokenSignal(PurplePlugin *plugin);
 
@@ -44,6 +51,9 @@ struct ReplyLink {
     std::string sender;
     std::string text;
 };
+
+// Whether the UI shows what replies reply to itself.
+bool uiShowsReplies(PurpleAccount *account);
 
 class MessageReplyScope {
 public:

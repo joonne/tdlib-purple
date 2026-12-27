@@ -953,6 +953,15 @@ static gboolean editMessageCb(PurpleAccount *account, const char *token, const c
     return tdClient && tdClient->editMessage(token, text);
 }
 
+// "delete-message": our message with this token is deleted for everyone;
+// FALSE when the token names no message
+//   gboolean (PurpleAccount *account, const char *token)
+static gboolean deleteMessageCb(PurpleAccount *account, const char *token, gpointer)
+{
+    PurpleTdClient *tdClient = getTdClient(account);
+    return tdClient && tdClient->deleteMessage(token);
+}
+
 static gboolean tgprpl_load (PurplePlugin *plugin)
 {
     registerMessageTokenSignal(plugin);
@@ -979,6 +988,11 @@ static gboolean tgprpl_load (PurplePlugin *plugin)
                            purple_value_new(PURPLE_TYPE_SUBTYPE, PURPLE_SUBTYPE_ACCOUNT),
                            purple_value_new(PURPLE_TYPE_STRING), purple_value_new(PURPLE_TYPE_STRING));
     purple_signal_connect(plugin, "edit-message", plugin, PURPLE_CALLBACK(editMessageCb), NULL);
+    purple_signal_register(plugin, "delete-message", purple_marshal_BOOLEAN__POINTER_POINTER,
+                           purple_value_new(PURPLE_TYPE_BOOLEAN), 2,
+                           purple_value_new(PURPLE_TYPE_SUBTYPE, PURPLE_SUBTYPE_ACCOUNT),
+                           purple_value_new(PURPLE_TYPE_STRING));
+    purple_signal_connect(plugin, "delete-message", plugin, PURPLE_CALLBACK(deleteMessageCb), NULL);
     // "outgoing-message-sent": the message the UI sent with this token (see
     // "outgoing-token") was sent, and is known to Telegram by the other. A UI
     // that renames its message returns TRUE: the plugin names it by the
@@ -1061,6 +1075,7 @@ static gboolean tgprpl_unload (PurplePlugin *plugin)
     purple_signal_unregister(plugin, "outgoing-reply-to");
     purple_signal_unregister(plugin, "send-reaction");
     purple_signal_unregister(plugin, "edit-message");
+    purple_signal_unregister(plugin, "delete-message");
     purple_signal_unregister(plugin, "message-read");
     purple_signal_unregister(plugin, "chat-read");
     purple_signal_unregister(plugin, "im-message-edited");

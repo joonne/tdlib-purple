@@ -39,3 +39,13 @@ TEST(EditedText, IsNoneForContentWithoutText)
 
     EXPECT_EQ(nullptr, editedText(sticker));
 }
+
+// Our message deleted for everyone: Telegram revokes it in the chat.
+TEST(DeleteForEveryone, RevokesTheMessageInItsChat)
+{
+    const auto request = deleteForEveryone(5, 2001);
+
+    EXPECT_EQ(5, request->chat_id_);
+    EXPECT_EQ(std::vector<int64_t>{2001}, request->message_ids_);
+    EXPECT_TRUE(request->revoke_);
+}

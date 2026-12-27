@@ -49,6 +49,7 @@ public:
     // Our edit of our message with this token; false for a token naming no
     // message.
     bool editMessage(const char *token, const char *text);
+    bool deleteMessage(const char *token);
 
     void addContact(const std::string &purpleName, const std::string &alias, const std::string &groupName);
     void renameContact(const char *buddyName, const char *newAlias);

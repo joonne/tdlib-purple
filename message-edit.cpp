@@ -27,3 +27,9 @@ const td::td_api::formattedText *editedText(const td::td_api::MessageContent &co
         return nullptr;
     }
 }
+
+td::td_api::object_ptr<td::td_api::deleteMessages> deleteForEveryone(int64_t chatId, int64_t messageId)
+{
+    return td::td_api::make_object<td::td_api::deleteMessages>(chatId, std::vector<int64_t>{messageId},
+                                                                true);
+}

@@ -1180,6 +1180,16 @@ bool PurpleTdClient::editMessage(const char *token, const char *text)
     return true;
 }
 
+bool PurpleTdClient::deleteMessage(const char *token)
+{
+    int64_t chatId    = 0;
+    int64_t messageId = 0;
+    if (!token || !m_outgoingTokens.messageFor(token, chatId, messageId))
+        return false;
+    m_transceiver.sendQuery(deleteForEveryone(chatId, messageId), nullptr);
+    return true;
+}
+
 void PurpleTdClient::sendReadReceipts(PurpleConversation *conversation)
 {
     if (conversation != NULL) {

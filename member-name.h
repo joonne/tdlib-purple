@@ -8,4 +8,7 @@
 // display name: libpurple names a member not in the buddy list by it.
 const td::td_api::user *memberNamed(const std::vector<const td::td_api::user *> &users);
 
+// Whether the member is us: the user with our own ID (the my_id option).
+bool isOurs(const td::td_api::user &user, int64_t myId);
+
 #endif

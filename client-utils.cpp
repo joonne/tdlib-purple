@@ -1,4 +1,5 @@
 #include "client-utils.h"
+#include "member-name.h"
 #include "purple-info.h"
 #include "config.h"
 #include "format.h"
@@ -627,13 +628,14 @@ static void setChatMembers(PurpleConvChat *purpleChat,
             continue;
 
         std::string userName    = getPurpleBuddyName(*user);
-        const char *phoneNumber = getCanonicalPhoneNumber(user->phone_number_.c_str());
-        if (purple_find_buddy(account.purpleAccount, userName.c_str()))
+        if (isOurs(*user, account.options.myId))
+            // This is us, so libpurple will map phone number to alias. Our
+            // phone number may be hidden from us in a member list, and we may
+            // be a buddy of ours (Saved Messages).
+            nameData.emplace_back(purple_account_get_username(account.purpleAccount));
+        else if (purple_find_buddy(account.purpleAccount, userName.c_str()))
             // libpurple will be able to map user name to alias because there is a buddy
             nameData.emplace_back(userName);
-        else if (!strcmp(getCanonicalPhoneNumber(purple_account_get_username(account.purpleAccount)), phoneNumber))
-            // This is us, so again libpurple will map phone number to alias
-            nameData.emplace_back(purple_account_get_username(account.purpleAccount));
         else {
             // Use first and last name instead
             std::string displayName = account.getDisplayName(*user);

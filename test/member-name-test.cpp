@@ -22,3 +22,17 @@ TEST(MemberName, ASharedNameIsNoOneMember)
     second.id_ = 43;
     EXPECT_EQ(nullptr, memberNamed({&first, &second}));
 }
+
+TEST(MemberName, TheUserWithOurIdIsUs)
+{
+    user ours;
+    ours.id_ = 42;
+    EXPECT_TRUE(isOurs(ours, 42));
+}
+
+TEST(MemberName, AnotherUserIsNotUs)
+{
+    user other;
+    other.id_ = 43;
+    EXPECT_FALSE(isOurs(other, 42));
+}

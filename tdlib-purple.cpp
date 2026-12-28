@@ -5,6 +5,8 @@
 #include "format.h"
 #include "buildopt.h"
 #include "message-token-signal.h"
+#include "member-name.h"
+#include "client-utils.h"
 #include <purple.h>
 
 #include <cstdint>
@@ -756,6 +758,20 @@ static void tgprpl_set_chat_topic(PurpleConnection *gc, int id, const char *topi
     tdClient->setGroupDescription(id, topic);
 }
 
+// A group chat member's own name, for a member libpurple names by their
+// display name: the buddy name a buddy of theirs would have.
+static char *tgprpl_get_cb_real_name(PurpleConnection *gc, int id, const char *who)
+{
+    PurpleTdClient *tdClient = getTdClient(purple_connection_get_account(gc));
+    if (!tdClient || !who)
+        return NULL;
+
+    std::vector<const td::td_api::user *> users;
+    tdClient->getUsers(who, users);
+    const td::td_api::user *member = memberNamed(users);
+    return member ? g_strdup(getPurpleBuddyName(*member).c_str()) : NULL;
+}
+
 static PurpleCmdRet tgprpl_cmd_kick(PurpleConversation *conv, const gchar *cmd, gchar **args, gchar **error, void *data)
 {
     PurpleTdClient *tdClient = getTdClient(purple_conversation_get_account(conv));
@@ -867,7 +883,7 @@ static PurplePluginProtocolInfo prpl_info = {
     .normalize                = NULL,
     .set_buddy_icon           = NULL,
     .remove_group             = NULL,
-    .get_cb_real_name         = NULL,
+    .get_cb_real_name         = tgprpl_get_cb_real_name,
     .set_chat_topic           = tgprpl_set_chat_topic,
     .find_blist_chat          = NULL,
     .roomlist_get_list        = tgprpl_roomlist_get_list,

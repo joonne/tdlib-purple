@@ -2,6 +2,7 @@
 #define _CLIENT_UTILS_H
 
 #include "account-data.h"
+#include "buddy-alias.h"
 #include <purple.h>
 #include <thread>
 
@@ -30,7 +31,6 @@ void                removeGroupChat(PurpleAccount *purpleAccount, const td::td_a
 void                removePrivateChat(TdAccountData &account, const td::td_api::chat &chat);
 void                saveChatLastMessage(TdAccountData &account, ChatId chatId, MessageId messageId);
 MessageId           getChatLastMessage(TdAccountData &account, ChatId chatId);
-std::string         makeBasicDisplayName(const td::td_api::user &user);
 std::string         getIncomingGroupchatSenderPurpleName(const td::td_api::chat &chat, const td::td_api::message &message,
                                                          const TdAccountData &account);
 std::string         getForwardSource(const td::td_api::messageForwardInfo &forwardInfo,

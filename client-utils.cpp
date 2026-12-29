@@ -269,7 +269,8 @@ bool conversationHasFocus(PurpleConversation *conv)
 void updatePrivateChat(TdAccountData &account, const td::td_api::chat *chat, const td::td_api::user &user)
 {
     std::string purpleUserName = getPurpleBuddyName(user);
-    std::string alias          = chat ? chat->title_ : makeBasicDisplayName(user);
+    // TRANSLATOR: The name of a user whose account was deleted, as Telegram's apps show it
+    std::string alias          = buddyAlias(chat ? chat->title_ : std::string(), user, _("Deleted Account"));
 
     PurpleBuddy *buddy = purple_find_buddy(account.purpleAccount, purpleUserName.c_str());
     if (buddy == NULL) {
@@ -476,16 +477,6 @@ MessageId getChatLastMessage(TdAccountData &account, ChatId chatId)
     const char *value = purple_account_get_string(account.purpleAccount, setting.c_str(), NULL);
 
     return value ? MessageId::fromString(value) : MessageId();
-}
-
-std::string makeBasicDisplayName(const td::td_api::user &user)
-{
-    std::string result = user.first_name_;
-    if (!result.empty() && !user.last_name_.empty())
-        result += ' ';
-    result += user.last_name_;
-
-    return result;
 }
 
 std::string getIncomingGroupchatSenderPurpleName(const td::td_api::chat &chat, const td::td_api::message &message,

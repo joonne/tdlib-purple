@@ -157,6 +157,16 @@ target_include_directories(member-name-tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(member-name-tests PRIVATE gtest gtest_main pthread Td::TdStatic)
 add_dependencies(unit-tests member-name-tests)
 
+# What a buddy is named.
+add_executable(buddy-alias-tests EXCLUDE_FROM_ALL
+    buddy-alias-test.cpp
+    ../buddy-alias.cpp
+)
+set_property(TARGET buddy-alias-tests PROPERTY CXX_STANDARD 17)
+target_include_directories(buddy-alias-tests PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(buddy-alias-tests PRIVATE gtest gtest_main pthread Td::TdStatic)
+add_dependencies(unit-tests buddy-alias-tests)
+
 add_custom_target(run-unit-tests ${CMAKE_CURRENT_BINARY_DIR}/unit-tests
     COMMAND ${CMAKE_CURRENT_BINARY_DIR}/group-membership-tests
     COMMAND ${CMAKE_CURRENT_BINARY_DIR}/message-edit-tests
@@ -164,4 +174,5 @@ add_custom_target(run-unit-tests ${CMAKE_CURRENT_BINARY_DIR}/unit-tests
     COMMAND ${CMAKE_CURRENT_BINARY_DIR}/last-update-tests
     COMMAND ${CMAKE_CURRENT_BINARY_DIR}/history-gap-tests
     COMMAND ${CMAKE_CURRENT_BINARY_DIR}/member-name-tests
+    COMMAND ${CMAKE_CURRENT_BINARY_DIR}/buddy-alias-tests
     DEPENDS unit-tests)

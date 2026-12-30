@@ -17,3 +17,12 @@ bool isGroupMember(const td::td_api::object_ptr<td::td_api::ChatMemberStatus> &s
 
     return false;
 }
+
+std::string memberTitle(const td::td_api::object_ptr<td::td_api::ChatMemberStatus> &status)
+{
+    if (status->get_id() == td::td_api::chatMemberStatusAdministrator::ID)
+        return static_cast<const td::td_api::chatMemberStatusAdministrator &>(*status).custom_title_;
+    if (status->get_id() == td::td_api::chatMemberStatusCreator::ID)
+        return static_cast<const td::td_api::chatMemberStatusCreator &>(*status).custom_title_;
+    return "";
+}

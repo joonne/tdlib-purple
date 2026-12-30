@@ -609,6 +609,7 @@ static void setChatMembers(PurpleConvChat *purpleChat,
 {
     GList *flags = NULL;
     std::vector<std::string> nameData;
+    std::vector<std::string> titles;
 
     for (const auto &member: members) {
         if (!member || !isGroupMember(member->status_))
@@ -641,6 +642,7 @@ static void setChatMembers(PurpleConvChat *purpleChat,
         else
             flag = PURPLE_CBFLAGS_NONE;
         flags = g_list_append(flags, GINT_TO_POINTER(flag));
+        titles.push_back(memberTitle(member->status_));
     }
 
     GList *names = NULL;
@@ -650,6 +652,16 @@ static void setChatMembers(PurpleConvChat *purpleChat,
     purple_conv_chat_clear_users(purpleChat);
     purple_conv_chat_add_users(purpleChat, names, NULL, flags, false);
     g_list_free(names);
+
+    // The title the group's owner or admins gave the member, for the UI to
+    // show next to their name.
+    for (size_t i = 0; i < nameData.size(); i++) {
+        if (titles[i].empty())
+            continue;
+        PurpleConvChatBuddy *buddy = purple_conv_chat_cb_find(purpleChat, nameData[i].c_str());
+        if (buddy)
+            purple_conv_chat_cb_set_attribute(purpleChat, buddy, "title", titles[i].c_str());
+    }
     g_list_free(flags);
 }
 

@@ -323,6 +323,15 @@ conversation_updated_cb(PurpleConversation *conv, PurpleConvUpdateType type)
     }
 }
 
+static void chatJoinedCb(PurpleConversation *conv, PurpleAccount *account)
+{
+    if (purple_conversation_get_account(conv) != account)
+        return;
+    PurpleTdClient *tdClient = getTdClient(account);
+    if (tdClient)
+        tdClient->openChatConversation(purple_conversation_get_name(conv));
+}
+
 static void tgprpl_login (PurpleAccount *acct)
 {
     purple_debug_misc(config::pluginId, "version %s\n", config::versionString);
@@ -335,10 +344,15 @@ static void tgprpl_login (PurpleAccount *acct)
 
     purple_signal_connect(purple_conversations_get_handle(), "conversation-updated",
                           acct, PURPLE_CALLBACK(conversation_updated_cb), NULL);
+    // The conversation signals are only registered after protocol plugins load
+    purple_signal_connect(purple_conversations_get_handle(), "chat-joined",
+                          gc, PURPLE_CALLBACK(chatJoinedCb), acct);
 }
 
 static void tgprpl_close (PurpleConnection *gc)
 {
+    purple_signal_disconnect(purple_conversations_get_handle(), "chat-joined",
+                             gc, PURPLE_CALLBACK(chatJoinedCb));
     delete static_cast<PurpleTdClient *>(purple_connection_get_protocol_data(gc));
     purple_connection_set_protocol_data(gc, NULL);
 }
@@ -601,6 +615,15 @@ static void tgprpl_chat_invite (PurpleConnection *gc, int id, const char *messag
     PurpleTdClient *tdClient = static_cast<PurpleTdClient *>(purple_connection_get_protocol_data(gc));
     if (tdClient)
         tdClient->addUserToChat(id, who);
+}
+
+// libpurple leaves a chat when its conversation closes; the Telegram group
+// stays joined, only TDLib is told that the chat is no longer open.
+static void tgprpl_chat_leave (PurpleConnection *gc, int id)
+{
+    PurpleTdClient *tdClient = static_cast<PurpleTdClient *>(purple_connection_get_protocol_data(gc));
+    if (tdClient)
+        tdClient->closeChatConversation(id);
 }
 
 static int tgprpl_send_chat (PurpleConnection *gc, int id, const char *message, PurpleMessageFlags flags)
@@ -868,7 +891,7 @@ static PurplePluginProtocolInfo prpl_info = {
     .reject_chat              = NULL,
     .get_chat_name            = tgprpl_get_chat_name,
     .chat_invite              = tgprpl_chat_invite,
-    .chat_leave               = NULL,
+    .chat_leave               = tgprpl_chat_leave,
     .chat_whisper             = NULL,
     .chat_send                = tgprpl_send_chat,
     .keepalive                = NULL,

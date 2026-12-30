@@ -13,6 +13,7 @@
 #include "message-token-signal.h"
 #include "login-step.h"
 #include "client-info.h"
+#include "chat-opening.h"
 #include "receiving.h"
 #include <unistd.h>
 #include <stdlib.h>
@@ -2095,6 +2096,36 @@ bool PurpleTdClient::joinChat(const char *chatName)
     }
 
     return conv ? true : false;
+}
+
+// While a group's conversation is open, TDLib gives the group's updates and
+// reloads its changed full info; ask for that info now, as it may have changed
+// since it was last asked for.
+void PurpleTdClient::openChatConversation(const char *chatName)
+{
+    const td::td_api::chat *chat = m_data.getChat(getTdlibChatId(chatName));
+    if (!chat || !m_data.isGroupChatWithMembership(*chat))
+        return;
+
+    ChatOpening opening = chatOpening(*chat);
+    m_transceiver.sendQuery(std::move(opening.open), nullptr);
+    if (opening.basicGroupInfo) {
+        uint64_t requestId = m_transceiver.sendQuery(std::move(opening.basicGroupInfo),
+                                                     &PurpleTdClient::groupInfoResponse);
+        m_data.addPendingRequest<GroupInfoRequest>(requestId, getBasicGroupId(*chat));
+    }
+    if (opening.supergroupInfo) {
+        uint64_t requestId = m_transceiver.sendQuery(std::move(opening.supergroupInfo),
+                                                     &PurpleTdClient::supergroupInfoResponse);
+        m_data.addPendingRequest<SupergroupInfoRequest>(requestId, getSupergroupId(*chat));
+    }
+}
+
+void PurpleTdClient::closeChatConversation(int purpleChatId)
+{
+    const td::td_api::chat *chat = m_data.getChatByPurpleId(purpleChatId);
+    if (chat)
+        m_transceiver.sendQuery(chatClosing(*chat), nullptr);
 }
 
 int PurpleTdClient::sendGroupMessage(int purpleChatId, const char *message)

@@ -167,6 +167,16 @@ target_include_directories(buddy-alias-tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(buddy-alias-tests PRIVATE gtest gtest_main pthread Td::TdStatic)
 add_dependencies(unit-tests buddy-alias-tests)
 
+# What to ask TDLib when a chat's conversation opens.
+add_executable(chat-opening-tests EXCLUDE_FROM_ALL
+    chat-opening-test.cpp
+    ../chat-opening.cpp
+)
+set_property(TARGET chat-opening-tests PROPERTY CXX_STANDARD 17)
+target_include_directories(chat-opening-tests PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(chat-opening-tests PRIVATE gtest gtest_main pthread Td::TdStatic)
+add_dependencies(unit-tests chat-opening-tests)
+
 add_custom_target(run-unit-tests ${CMAKE_CURRENT_BINARY_DIR}/unit-tests
     COMMAND ${CMAKE_CURRENT_BINARY_DIR}/group-membership-tests
     COMMAND ${CMAKE_CURRENT_BINARY_DIR}/message-edit-tests
@@ -175,4 +185,5 @@ add_custom_target(run-unit-tests ${CMAKE_CURRENT_BINARY_DIR}/unit-tests
     COMMAND ${CMAKE_CURRENT_BINARY_DIR}/history-gap-tests
     COMMAND ${CMAKE_CURRENT_BINARY_DIR}/member-name-tests
     COMMAND ${CMAKE_CURRENT_BINARY_DIR}/buddy-alias-tests
+    COMMAND ${CMAKE_CURRENT_BINARY_DIR}/chat-opening-tests
     DEPENDS unit-tests)

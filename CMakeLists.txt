@@ -76,6 +76,7 @@ add_library(telegram-tdlib SHARED
     history-gap.cpp
     member-name.cpp
     buddy-alias.cpp
+    chat-opening.cpp
     client-info.cpp
     message-reaction.cpp
     message-reply.cpp

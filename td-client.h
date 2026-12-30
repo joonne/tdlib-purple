@@ -57,6 +57,8 @@ public:
     void getUsers(const char *username, std::vector<const td::td_api::user *> &users);
 
     bool joinChat(const char *chatName);
+    void openChatConversation(const char *chatName);
+    void closeChatConversation(int purpleChatId);
     void joinChatByInviteLink(const char *inviteLink);
     void joinChatByGroupName(const char *joinString, const char *groupName);
     void createGroup(const char *name, int type, const std::vector<std::string> &basicGroupMembers);

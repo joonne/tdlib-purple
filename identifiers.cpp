@@ -90,6 +90,16 @@ UserId getUserId(const td::td_api::users &users, unsigned index)
     return UserId(users.user_ids_[index]);
 }
 
+UserId getUserId(const td::td_api::messageChatAddMembers &added, unsigned index)
+{
+    return UserId(added.member_user_ids_[index]);
+}
+
+UserId getUserId(const td::td_api::messageChatDeleteMember &removed)
+{
+    return UserId(removed.user_id_);
+}
+
 UserId getUserId(const td::td_api::object_ptr<td::td_api::MessageSender>& sender) {
     if(sender && (sender->get_id() == td::td_api::messageSenderUser::ID)) {
         return UserId(static_cast<const td::td_api::messageSenderUser &>(*sender.get()).user_id_);

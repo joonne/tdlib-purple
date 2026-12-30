@@ -103,6 +103,17 @@ set_property(TARGET group-membership-tests PROPERTY CXX_STANDARD 17)
 target_include_directories(group-membership-tests PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(group-membership-tests PRIVATE gtest gtest_main pthread Td::TdStatic)
 add_dependencies(unit-tests group-membership-tests)
+# The notices group events give.
+add_executable(service-notice-tests EXCLUDE_FROM_ALL
+    service-notice-test.cpp
+    ../service-notice.cpp
+    ../format.cpp
+    ${CMAKE_BINARY_DIR}/config.cpp
+)
+set_property(TARGET service-notice-tests PROPERTY CXX_STANDARD 17)
+target_include_directories(service-notice-tests PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(service-notice-tests PRIVATE gtest gtest_main pthread fmt::fmt ${Purple_LIBRARIES})
+add_dependencies(unit-tests service-notice-tests)
 # Pure helpers for edited messages, over TDLib API objects.
 add_executable(message-edit-tests EXCLUDE_FROM_ALL
     message-edit-test.cpp

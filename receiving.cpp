@@ -10,11 +10,42 @@
 #include "message-token.h"
 #include "message-token-signal.h"
 #include "message-reply.h"
+#include "service-notice.h"
 #include <algorithm>
 
 enum {
     HISTORY_MESSAGES_ABSOLUTE_LIMIT = 80
 };
+
+// A group event's notice; the actor is the message's sender.
+static std::string serviceNotice(const td::td_api::MessageContent &content, const std::string &actor,
+                                 const TdAccountData &account)
+{
+    switch (content.get_id()) {
+    case td::td_api::messageBasicGroupChatCreate::ID:
+        return createdNotice(actor, static_cast<const td::td_api::messageBasicGroupChatCreate &>(content).title_);
+    case td::td_api::messageSupergroupChatCreate::ID:
+        return createdNotice(actor, static_cast<const td::td_api::messageSupergroupChatCreate &>(content).title_);
+    case td::td_api::messageChatAddMembers::ID: {
+        const auto &added = static_cast<const td::td_api::messageChatAddMembers &>(content);
+        std::vector<std::string> members;
+        for (unsigned i = 0; i < added.member_user_ids_.size(); i++)
+            members.push_back(account.getDisplayName(getUserId(added, i)));
+        return addedNotice(actor, members);
+    }
+    case td::td_api::messageChatDeleteMember::ID:
+        return removedNotice(actor, account.getDisplayName(
+            getUserId(static_cast<const td::td_api::messageChatDeleteMember &>(content))));
+    case td::td_api::messageChatChangePhoto::ID:
+        return pictureNotice(actor, false);
+    case td::td_api::messageChatDeletePhoto::ID:
+        return pictureNotice(actor, true);
+    case td::td_api::messageContactRegistered::ID:
+        return registeredNotice(actor);
+    default:
+        return joinedNotice(actor);
+    }
+}
 
 std::string makeNoticeWithSender(const td::td_api::chat &chat, const TgMessageInfo &message,
                                  const char *noticeText, PurpleAccount *account)
@@ -743,6 +774,21 @@ void showMessage(const td::td_api::chat &chat, IncomingMessage &fullMessage,
             std::string notice = formatMessage(_("{0} changed group name to {1}"),
                                                {getSenderDisplayName(chat, messageInfo, account.purpleAccount),
                                                 titleChange.title_});
+            showMessageText(account, chat, messageInfo, NULL, notice.c_str());
+            break;
+        }
+        case td::td_api::messageBasicGroupChatCreate::ID:
+        case td::td_api::messageSupergroupChatCreate::ID:
+        case td::td_api::messageChatAddMembers::ID:
+        case td::td_api::messageChatJoinByLink::ID:
+        case td::td_api::messageChatJoinByRequest::ID:
+        case td::td_api::messageChatDeleteMember::ID:
+        case td::td_api::messageChatChangePhoto::ID:
+        case td::td_api::messageChatDeletePhoto::ID:
+        case td::td_api::messageContactRegistered::ID: {
+            std::string notice = serviceNotice(*message.content_,
+                                               getSenderDisplayName(chat, messageInfo, account.purpleAccount),
+                                               account);
             showMessageText(account, chat, messageInfo, NULL, notice.c_str());
             break;
         }

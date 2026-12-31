@@ -607,8 +607,8 @@ static void setChatMembers(PurpleConvChat *purpleChat,
                            const std::vector<td::td_api::object_ptr<td::td_api::chatMember>> &members,
                            const TdAccountData &account)
 {
-    GList *flags = NULL;
     std::vector<std::string> nameData;
+    std::vector<PurpleConvChatBuddyFlags> flagData;
     std::vector<std::string> titles;
 
     for (const auto &member: members) {
@@ -641,28 +641,50 @@ static void setChatMembers(PurpleConvChat *purpleChat,
             flag = PURPLE_CBFLAGS_OP;
         else
             flag = PURPLE_CBFLAGS_NONE;
-        flags = g_list_append(flags, GINT_TO_POINTER(flag));
+        flagData.push_back(flag);
         titles.push_back(memberTitle(member->status_));
     }
 
+    // The members change in place: clearing them all would tell UIs that
+    // everyone, us included, left and joined again.
+    std::vector<std::string> current;
+    for (GList *user = purple_conv_chat_get_users(purpleChat); user; user = user->next)
+        current.emplace_back(static_cast<PurpleConvChatBuddy *>(user->data)->name);
+    const MemberChanges changes = memberChanges(current, nameData);
+
+    GList *left = NULL;
+    for (const std::string &name: changes.left)
+        left = g_list_append(left, const_cast<char *>(name.c_str()));
+    if (left)
+        purple_conv_chat_remove_users(purpleChat, left, NULL);
+    g_list_free(left);
+
     GList *names = NULL;
-    for (const std::string &name: nameData)
-        names = g_list_append(names, const_cast<char *>(name.c_str()));
-
-    purple_conv_chat_clear_users(purpleChat);
-    purple_conv_chat_add_users(purpleChat, names, NULL, flags, false);
-    g_list_free(names);
-
-    // The title the group's owner or admins gave the member, for the UI to
-    // show next to their name.
+    GList *flags = NULL;
     for (size_t i = 0; i < nameData.size(); i++) {
-        if (titles[i].empty())
-            continue;
+        if (std::find(changes.joined.begin(), changes.joined.end(), nameData[i]) != changes.joined.end()) {
+            names = g_list_append(names, const_cast<char *>(nameData[i].c_str()));
+            flags = g_list_append(flags, GINT_TO_POINTER(flagData[i]));
+        }
+    }
+    if (names)
+        purple_conv_chat_add_users(purpleChat, names, NULL, flags, false);
+    g_list_free(names);
+    g_list_free(flags);
+
+    for (size_t i = 0; i < nameData.size(); i++) {
         PurpleConvChatBuddy *buddy = purple_conv_chat_cb_find(purpleChat, nameData[i].c_str());
-        if (buddy)
+        if (!buddy)
+            continue;
+        // A member who stayed keeps up with their role
+        if (buddy->flags != flagData[i])
+            purple_conv_chat_user_set_flags(purpleChat, nameData[i].c_str(), flagData[i]);
+        // and the title the group's owner or admins gave them, for the UI to
+        // show next to their name.
+        const char *title = purple_conv_chat_cb_get_attribute(buddy, "title");
+        if (titles[i] != (title ? title : ""))
             purple_conv_chat_cb_set_attribute(purpleChat, buddy, "title", titles[i].c_str());
     }
-    g_list_free(flags);
 }
 
 void updateChatConversation(PurpleConvChat *purpleChat, const td::td_api::basicGroupFullInfo &groupInfo,

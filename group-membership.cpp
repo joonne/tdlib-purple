@@ -1,4 +1,5 @@
 #include "group-membership.h"
+#include <algorithm>
 
 bool isGroupMember(const td::td_api::object_ptr<td::td_api::ChatMemberStatus> &status)
 {
@@ -25,4 +26,16 @@ std::string memberTitle(const td::td_api::object_ptr<td::td_api::ChatMemberStatu
     if (status->get_id() == td::td_api::chatMemberStatusCreator::ID)
         return static_cast<const td::td_api::chatMemberStatusCreator &>(*status).custom_title_;
     return "";
+}
+
+MemberChanges memberChanges(const std::vector<std::string> &current, const std::vector<std::string> &listed)
+{
+    MemberChanges changes;
+    for (const std::string &member : current)
+        if (std::find(listed.begin(), listed.end(), member) == listed.end())
+            changes.left.push_back(member);
+    for (const std::string &member : listed)
+        if (std::find(current.begin(), current.end(), member) == current.end())
+            changes.joined.push_back(member);
+    return changes;
 }

@@ -460,6 +460,13 @@ void TdAccountData::updateChatTitle(ChatId chatId, const std::string &title)
         it->second.chat->title_ = title;
 }
 
+void TdAccountData::updateChatPhoto(ChatId chatId, td::td_api::object_ptr<td::td_api::chatPhotoInfo> photo)
+{
+    auto it = m_chatInfo.find(chatId);
+    if (it != m_chatInfo.end())
+        it->second.chat->photo_ = std::move(photo);
+}
+
 void TdAccountData::updateSmallChatPhoto(ChatId chatId, td::td_api::object_ptr<td::td_api::file> photo)
 {
     auto it = m_chatInfo.find(chatId);

@@ -243,6 +243,15 @@ void PurpleTdClient::processUpdate(td::td_api::Object &update)
         break;
     }
 
+    case td::td_api::updateChatPhoto::ID: {
+        auto &chatPhotoUpdate = static_cast<td::td_api::updateChatPhoto &>(update);
+        purple_debug_misc(config::pluginId, "Incoming update: update chat photo for chat %" G_GINT64_FORMAT "\n",
+                          chatPhotoUpdate.chat_id_);
+        m_data.updateChatPhoto(getChatId(chatPhotoUpdate), std::move(chatPhotoUpdate.photo_));
+        updateChat(m_data.getChat(getChatId(chatPhotoUpdate)));
+        break;
+    }
+
     case td::td_api::updateChatLastMessage::ID: {
         auto &lastMessage = static_cast<td::td_api::updateChatLastMessage &>(update);
         updateChatLastMessage(lastMessage);

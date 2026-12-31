@@ -117,6 +117,11 @@ ChatId getChatId(const td::td_api::updateChatTitle &update)
     return ChatId(update.chat_id_);
 }
 
+ChatId getChatId(const td::td_api::updateChatPhoto &update)
+{
+    return ChatId(update.chat_id_);
+}
+
 ChatId getChatId(const td::td_api::updateDeleteMessages &update)
 {
     return ChatId(update.chat_id_);

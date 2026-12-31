@@ -1653,7 +1653,7 @@ void PurpleTdClient::avatarDownloadResponse(uint64_t requestId, td::td_api::obje
                     updatePrivateChat(m_data, chat, *user);
             } else if (request->chatId.valid()) {
                 m_data.updateSmallChatPhoto(request->chatId, std::move(file));
-                const td::td_api::chat *chat = m_data.getPrivateChatByUserId(request->userId);
+                const td::td_api::chat *chat = m_data.getChat(request->chatId);
                 if (chat && isChatInContactList(*chat, nullptr)) {
                     BasicGroupId basicGroupId = getBasicGroupId(*chat);
                     SupergroupId supergroupId = getSupergroupId(*chat);
